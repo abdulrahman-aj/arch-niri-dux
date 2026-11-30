@@ -14,12 +14,12 @@ from tools.digest import digest
 from tools.verification.evidence import Evidence
 from tools.vm.control import VM
 from tools.verification.constants import PASSWORD
-from tools.verification.payload import stage_probes
+from tools.verification.login import installed_login
+from tools.verification.payload import mount_probes, probe, stage_probes
 
 
 def run_release(args, parser):
     from tools.release import iso_checksums
-    from tools.verification import upgrade
 
     if args.repository_url:
         url = urllib.parse.urlsplit(args.repository_url)
@@ -96,7 +96,13 @@ def run_release(args, parser):
             serial_preboot=True,
             rehearsal=bool(args.repository_url),
         )
-        upgrade.verify_published(vm, evidence.passed)
+        vm.start(cdrom=False, network=True)
+        installed_login(vm)
+        mount_probes(vm)
+        probe(vm, 'upgrade', 'published-repository', timeout=300)
+        evidence.passed('Published repository and packages verify against offline trust and exact release hashes')
+        vm.poweroff()
+        vm.stop()
         (directory / 'RELEASE-CHECK-PASSED').write_text('Release install and online delivery passed.\n')
         print('RELEASE-CHECK-PASSED', flush=True)
         if args.repository_url:

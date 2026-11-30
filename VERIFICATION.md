@@ -116,7 +116,7 @@ The action retains its 10-second bound and fails after collection; it is not ret
 
 ## `make verify-fast`
 
-`make verify-fast` is a thin alias for fixture mode in `verify.py`
+`make verify-fast` is a thin alias for fixture mode in `session.py`
 (`--fixture`), not a second script. It builds current
 integration packages inside a disposable overlay of an accepted
 `make verify` image. `--fixture` defaults to the newest registered 0.3+
