@@ -1,7 +1,7 @@
 # arch-niri-dux
 
-A USB installer that puts Arch Linux, the Niri window manager and the Dux desktop shell on your computer, encrypted
-and with snapshots, without needing a network connection.
+arch-niri-dux (Arch + Niri + Dux) is a USB installer that puts Arch Linux, the Niri window manager and the Dux desktop
+shell on your computer, encrypted and with snapshots, without needing a network connection.
 
 ![The Dux desktop on Niri in dark mode](docs/screenshots/desktop-dark.png)
 
@@ -14,15 +14,15 @@ connects the pieces, tests every release in a virtual machine and keeps installe
 
 - A complete desktop installed from the USB stick. No internet connection is needed during installation.
 - The whole system on an encrypted disk. You type the disk passphrase at a graphical prompt when the computer starts.
-- A graphical login screen that starts Niri and unlocks the password store, so browsers don't ask for a second
-  password.
+- A graphical login screen that starts Niri and unlocks your saved passwords (GNOME Keyring), so browsers don't
+  ask for a second password.
 - Apps that open the right files: Papers for PDFs, Loupe for images, Celluloid for video, Decibels for audio,
   Chromium for links and Dux Files for folders.
 - One light and dark switch in Dux that also changes GTK apps, Qt apps and Chromium.
 - A snapshot before every package change. If an update breaks something, start the previous snapshot from the boot
   menu and restore it. Your home folder isn't rolled back.
 - An update button next to the clock that appears when a new arch-niri-dux release is out.
-- Laptop behavior that works: closing the lid suspends when undocked and keeps running on an external display when
+- Laptop lid handling: closing the lid suspends when undocked and keeps running on an external display when
   docked. The screen locks before suspend and after 10 idle minutes.
 - A firewall that blocks unsolicited incoming connections and still lets printer discovery, `.local` names and
   Tailscale work.
@@ -32,7 +32,7 @@ connects the pieces, tests every release in a virtual machine and keeps installe
 | --- | --- |
 | ![Light mode](docs/screenshots/desktop-light.png) | ![The launcher](docs/screenshots/launcher.png) |
 | Light mode | The launcher (Super+Space) |
-| ![The installer's review screen](docs/screenshots/installer.png) | ![The disk unlock prompt](docs/screenshots/unlock.png) |
+| ![The installer's review screen](docs/screenshots/installer.png) | ![The unlock prompt](docs/screenshots/unlock.png) |
 | The installer's review screen | Unlocking the disk at startup |
 
 ## Requirements
@@ -43,7 +43,7 @@ connects the pieces, tests every release in a virtual machine and keeps installe
 - A disk of at least 32 GiB. The installer's automatic swap for hibernation needs RAM plus 31 GiB in total, for
   example 47 GiB with 16 GiB of RAM. Choose a smaller swap or no swap to fit a 32 GiB disk.
 - A USB stick of at least 8 GB.
-- Intel and AMD graphics work out of the box. NVIDIA cards: see [NVIDIA graphics](INSTALL.md#nvidia-graphics).
+- Intel and AMD graphics need no extra setup. NVIDIA cards: see [NVIDIA graphics](INSTALL.md#nvidia-graphics).
 
 ## Install
 
@@ -72,8 +72,10 @@ The Super key is the Windows key on most keyboards.
 Connect to Wi-Fi from the network icon in the bar. Change the wallpaper, light or dark mode, the bar and the
 keyboard shortcuts in Dux Settings.
 
-Apps come from the Arch repositories. Install them with `sudo pacman -S <package>`. No Flatpak or AUR helper comes
-preinstalled; you can add either yourself.
+If you chose swap during installation, hibernate with `systemctl hibernate`.
+
+Apps come from the Arch repositories. Search with `pacman -Ss <name>` and install with `sudo pacman -S <package>`. No
+Flatpak or AUR helper comes preinstalled; you can add either yourself.
 
 To change a Niri setting, put it in `~/.config/niri/overrides.kdl`. That file and your Dux Settings choices survive
 updates.
@@ -84,9 +86,8 @@ When a new arch-niri-dux release is out, an update button appears next to the cl
 
 ![The update button next to the clock](docs/screenshots/update-button.png)
 
-Click it, then Update All. This
-updates every package on the system, Arch's as well as ours. You can also update from a terminal at any time with
-`sudo pacman -Syu`.
+Click it, then Update All. This updates every package on the system, Arch's as well as ours. You can also update
+from a terminal at any time with `sudo pacman -Syu`.
 
 arch-niri-dux follows Arch Linux as a rolling release, so packages update continuously instead of in yearly
 versions. Every update is signed, and the system takes a snapshot before it changes anything.

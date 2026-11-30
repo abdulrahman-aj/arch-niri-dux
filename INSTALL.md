@@ -3,7 +3,9 @@
 This guide takes you from download to desktop. Check the [requirements](README.md#requirements) first. Back up
 anything you care about: choosing Erase in the installer deletes everything on the selected disk.
 
-The current release is 0.3.2.
+<!-- TODO(maintainer): at the next release, bump the version, file names and key link below and drop this note. -->
+This guide describes the installer in the next release, which isn't published yet. Release 0.3.2, the latest
+published one, has an older installer whose screens differ from steps 5 to 7.
 
 ## 1. Download
 
@@ -22,7 +24,7 @@ nothing, because whoever could change the ISO could change that key too.
 ## 2. Check the download
 
 These commands confirm that the project signed the ISO and that your copy is complete. They need Linux with GnuPG
-and GNU coreutils. Run them in the folder with the four files:
+and GNU coreutils; on Windows, run them in WSL. Run them in the folder with the four files:
 
 ```sh
 echo 'd296f2efe406b0172b0006fb98e9e515ef1e9cf69dc63e6d6694cf572886fe0f  integration-signing.gpg' |
@@ -34,19 +36,12 @@ sha256sum --check --strict SHA256SUMS
 Continue only if all three succeed. The output should include `integration-signing.gpg: OK`, a good signature
 from `gpgv`, and `arch-niri-dux-0.3.2-x86_64.iso: OK`.
 
-What the three commands check:
+The first command checks that the key you downloaded is exactly the key named here. The second checks that the
+project signed `SHA256SUMS`. The third checks your ISO against it.
 
-1. The key you downloaded is exactly the key these instructions name.
-2. The project signed this `SHA256SUMS` file.
-3. Your ISO matches the checksum in that file.
-
-Limits of this check:
-
-- A valid signature shows that the project released these exact bytes. It doesn't show that the project's CI
-  built them.
-- An older release also has a valid signature. Make sure the file name names the release you meant to install.
-- `gpgv` doesn't know about keys that were revoked later. Read any
-  [key advisory](keys/RECOVERY.md#iso-verification-and-recovery) before installing.
+An older release also has a valid signature, so make sure the file name names the release you meant. Copy the
+commands from this page as it is now, not from a saved copy: if the project ever replaces its key, this page names
+the new one.
 
 ## 3. Write the USB stick
 
@@ -60,15 +55,16 @@ Writing the ISO erases the USB stick. Use a stick of at least 8 GB.
 
 ## 4. Prepare the computer
 
-1. Turn off Secure Boot in the firmware settings (often called BIOS or UEFI setup). The installer refuses to run
+1. If you want to keep Windows, turn off BitLocker or device encryption in Windows and wait for decryption to
+   finish. Do this before changing Secure Boot, or Windows may ask for its BitLocker recovery key. The installer
+   refuses to install next to an encrypted Windows partition.
+2. Turn off Secure Boot in the firmware settings (often called BIOS or UEFI setup). The installer refuses to run
    while it is on.
-2. If you want to keep Windows, turn off BitLocker or device encryption in Windows first and wait for decryption to
-   finish. The installer refuses to install next to an encrypted Windows partition. BitLocker may also ask for its
-   recovery key after you change Secure Boot, so have it ready.
 3. To keep an existing system, make free space for arch-niri-dux before you start. The installer only uses space
    that is already unallocated; it never shrinks or moves partitions. Leave at least 32 GiB in one piece on the
-   disk that holds your existing system, more for automatic swap (see [requirements](README.md#requirements)). In Windows, open Disk Management, right-click your main partition and
-   choose Shrink Volume. On Linux, use GParted from a live USB.
+   disk that holds your existing system, more for automatic swap (see [requirements](README.md#requirements)).
+   In Windows, open Disk Management, right-click your main partition and choose Shrink Volume. On Linux, use
+   GParted from a live USB.
 
 ## 5. Start the installer
 
@@ -90,12 +86,13 @@ Esc cancels at any point before the final confirmation. Nothing is written to di
    - Erase disk deletes everything on it and installs arch-niri-dux alone.
    - Alongside keeps every existing partition and installs into unallocated space. You pick the free region and
      the existing system to keep in the boot menu. If the disk has no usable free space, the installer says why
-     and you can go back. [ALONGSIDE.md](ALONGSIDE.md) lists the supported disk layouts.
-3. **Keyboard layout and time zone.**
+     and you can go back. Alongside needs a GPT disk; it refuses BitLocker and Windows dynamic disks.
+     [ALONGSIDE.md](ALONGSIDE.md) has the technical details.
+3. **Keyboard layout and time zone.** Type to search. The defaults are `us` and Asia/Amman, so pick yours.
 4. **Your account.** A username and a computer name.
 5. **Swap and hibernation.** Automatic swap is RAM plus 2 GiB and lets the computer hibernate. You can also choose a
    custom size or no swap.
-6. **Graphics driver.** This question appears only on computers with an NVIDIA card. See
+6. **Graphics driver.** This question appears only on computers with a supported NVIDIA card. See
    [NVIDIA graphics](#nvidia-graphics).
 7. **Passwords.** The disk passphrase unlocks the encrypted disk at every start. The login password is for your
    account and for `sudo`. Each needs at least 8 characters. Don't lose the disk passphrase: without it, nobody can
@@ -106,7 +103,8 @@ Esc cancels at any point before the final confirmation. Nothing is written to di
    ![The installer's review screen](docs/screenshots/installer.png)
 
 Installation takes a few minutes. The installer writes its full output to `/var/log/arch-niri-install.log` on the
-live system. If something goes wrong, press Alt+F2 for a root shell where you can read or copy that log.
+live system. If something goes wrong, press Alt+F2 for a root shell. Run `tail -50 /var/log/arch-niri-install.log`
+to see the end of it, or plug in a second USB stick, mount it (`mount /dev/sdX1 /mnt`) and copy the log there.
 
 When the installer says it is done, remove the USB stick and press Enter to restart.
 
@@ -123,8 +121,8 @@ Next, read [first steps](README.md#first-steps) for the keyboard shortcuts.
 
 ## NVIDIA graphics
 
-NVIDIA support is experimental and untested on real hardware. Release 0.3.2 always installs the open-source
-Nouveau driver. The driver choice below comes with the next release.
+NVIDIA support is experimental and untested on real hardware. Release 0.3.2 has no driver choice and always
+installs the open-source Nouveau driver.
 
 When the installer finds an NVIDIA card, it offers NVIDIA's driver (the default) or Nouveau:
 
@@ -140,4 +138,4 @@ If the NVIDIA driver fails, reinstall and pick Nouveau. To add the driver to a s
 
 You can install into a virtual machine before touching a real disk. Give it UEFI firmware, a virtual disk of at
 least 32 GiB and 3D acceleration (virtio-gpu with virgl). The project's own tests use QEMU this way, with 8 GiB of
-memory. Choose Erase for the virtual disk only.
+memory; VirtualBox and VMware are untested. Choose Erase for the virtual disk only.
