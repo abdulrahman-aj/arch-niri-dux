@@ -49,14 +49,15 @@ existing `session.json` files are never overwritten.
 New accounts also get eight themes (Catppuccin, Tokyo Night, Gruvbox Material,
 Everforest, Kanagawa, Nord, Rosé Pine, Flexoki) already installed: Dux 2.1.2
 reads installed themes only from `~/.config/dms/themes/`, so skel seeds
-them there and they work offline. Pick one in Dux Settings › Theme & Colors,
-under the registry category. Each has a public-domain wallpaper of the same name in
+them there and they work offline. Pick one in Dux Settings › Theme & Colors
+under Browse. Each has a public-domain wallpaper of the same name in
 `/usr/share/backgrounds/arch-niri-dux/`, which you set in the Wallpaper
 browser. Picking a theme in Dux leaves the wallpaper unchanged.
 Existing accounts can copy the themes from `/etc/skel/.config/dms/themes/`.
-Sources and licences are in that directory's `CREDITS.md`. The theme
-files are our own mappings of the upstream palettes, not Dux registry
-files, and their ids are prefixed so registry updates never touch them.
+Sources and licences are in `/usr/share/backgrounds/arch-niri-dux/CREDITS.md`.
+The theme files are our own mappings of the upstream palettes, not Dux
+registry files, and their ids are prefixed so registry updates never touch
+them.
 
 ## Dux defaults and updates
 

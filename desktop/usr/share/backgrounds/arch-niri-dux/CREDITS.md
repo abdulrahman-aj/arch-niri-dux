@@ -23,9 +23,9 @@ All are public-domain artworks. The images were downscaled to at most
 ## Theme palettes
 
 The theme files were written for arch-niri-dux. Each maps the colours of the
-upstream palette below onto Dux's theme fields. Container shades the palette
-does not define, and `primaryContainer`, are blends of two of its colours.
-These are modified versions of the upstream works.
+upstream palette below onto Dux's theme fields. `primaryContainer`, Nord's
+dark outline and any container shade the palette lacks are blends of two of
+its colours. These are modified versions of the upstream works.
 
 | Theme | Upstream (dark / light style) | Licence | Copyright |
 | --- | --- | --- | --- |
@@ -34,13 +34,12 @@ These are modified versions of the upstream works.
 | Gruvbox Material | [sainnhe/gruvbox-material](https://github.com/sainnhe/gruvbox-material) (medium, material foreground) | MIT | Copyright (c) 2020 sainnhe |
 | Everforest | [sainnhe/everforest](https://github.com/sainnhe/everforest) (medium) | MIT | Copyright (c) 2019 sainnhe |
 | Kanagawa | [rebelot/kanagawa.nvim](https://github.com/rebelot/kanagawa.nvim) (Wave / Lotus) | MIT | Copyright (c) 2021 Tommaso Laurenzi |
-| Nord | [nordtheme/nord](https://github.com/nordtheme/nord) | MIT | Copyright (c) 2016-present Sven Greb |
+| Nord | [nordtheme/nord](https://github.com/nordtheme/nord) | MIT | Copyright (c) 2016-present Sven Greb <development@svengreb.de> (https://www.svengreb.de) |
 | Rosé Pine | [rose-pine/palette](https://github.com/rose-pine/palette) (main / Dawn) | MIT | Copyright (c) mvllow |
 | Flexoki | [kepano/flexoki](https://github.com/kepano/flexoki) | MIT | Copyright (c) 2023 Steph Ango |
 
-The full licence texts are in `/usr/share/licenses/spdx/MIT.txt` and
-`/usr/share/licenses/spdx/Apache-2.0.txt`. For the MIT palettes, the
-permission notice is:
+The Apache License 2.0 text is in `/usr/share/licenses/spdx/Apache-2.0.txt`.
+The MIT palettes are under this licence, with the copyright notices above:
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy
 > of this software and associated documentation files (the "Software"), to deal

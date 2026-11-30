@@ -578,16 +578,17 @@ def installed_dux_themes(user, skel=None):
         directory.mkdir(mode=0o700)
         shutil.chown(directory, user, user)
     # A fresh network namespace has only a down loopback, so a registry fetch
-    # cannot succeed and anything listed must come from the account's files.
+    # cannot succeed. setpriv, unlike runuser, opens no PAM session, so no user
+    # manager outlives the server and blocks userdel.
     server = subprocess.Popen(
         [
             'unshare',
             '--net',
             '--',
-            'runuser',
-            '-u',
-            user,
-            '--',
+            'setpriv',
+            f'--reuid={user}',
+            f'--regid={user}',
+            '--init-groups',
             'env',
             '-i',
             f'HOME={home}',
@@ -620,18 +621,25 @@ def installed_dux_themes(user, skel=None):
         return sorted(theme['name'] for theme in reply['result'] or [])
     finally:
         server.terminate()
-        server.wait(timeout=10)
-        run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
+        run('userdel', '-r', user)
 
 
 def bundled_themes():
     listed = installed_dux_themes('dux-theme-check')
     assert set(listed) >= BUNDLED_THEMES, f'Dux lists {listed}, missing {sorted(BUNDLED_THEMES - set(listed))}'
-    # Negative control: the same query for an account without our skel lists none,
-    # so the check sees the shipped files rather than a cache or the network.
+    # Negative control: the same query for an account made from an empty skel
+    # lists none of them, so our skel is what puts them there.
     empty = Path('/tmp/dux-empty-skel')
     empty.mkdir(exist_ok=True)
-    control = installed_dux_themes('dux-theme-control', skel=str(empty))
+    try:
+        control = installed_dux_themes('dux-theme-control', skel=str(empty))
+    finally:
+        empty.rmdir()
     assert not BUNDLED_THEMES & set(control), f'Control account unexpectedly lists {control}'
     wallpapers = sorted(p.name for p in Path('/usr/share/backgrounds/arch-niri-dux').glob('*.jpg'))
     assert len(wallpapers) == len(BUNDLED_THEMES), wallpapers
