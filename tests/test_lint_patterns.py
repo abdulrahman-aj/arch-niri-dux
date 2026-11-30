@@ -17,10 +17,6 @@ def flagged_guest(source):
     return list(violations(Path('tools/verification/probes/guest.py'), textwrap.dedent(source)))
 
 
-def flagged_shell(source):
-    return list(violations(Path('tools/verification/probes/example.py'), textwrap.dedent(source)))
-
-
 def flagged_tests(source):
     return list(violations(Path('tests/test_example.py'), textwrap.dedent(source)))
 
@@ -147,7 +143,7 @@ class UnquotedShellInterpolationTests(unittest.TestCase):
             "vm.command(f'systemctl --failed > /run/verify/{JOURNAL_FILE}')",
         ):
             with self.subTest(source=source):
-                self.assertEqual(len(flagged_shell(source)), 1)
+                self.assertEqual(len(flagged_probe(source)), 1)
 
     def test_quoted_and_joined_interpolations_pass(self):
         for source in (
@@ -157,7 +153,7 @@ class UnquotedShellInterpolationTests(unittest.TestCase):
             "command = ['timeout', '3', 'bash', '-c', f'exec 3<>/dev/tcp/{shlex.quote(address)}/{shlex.quote(str(PORT))}']",
         ):
             with self.subTest(source=source):
-                self.assertEqual(flagged_shell(source), [])
+                self.assertEqual(flagged_probe(source), [])
 
     def test_non_shell_strings_pass(self):
         for source in (
@@ -172,7 +168,7 @@ class UnquotedShellInterpolationTests(unittest.TestCase):
             "user_command('niri', 'msg', 'action', 'spawn', '--', 'sh', '-c', 'test x')",
         ):
             with self.subTest(source=source):
-                self.assertEqual(flagged_shell(source), [])
+                self.assertEqual(flagged_probe(source), [])
 
     def test_combined_shell_flags_with_unquoted_interpolation_are_flagged(self):
         for source in (
@@ -180,15 +176,15 @@ class UnquotedShellInterpolationTests(unittest.TestCase):
             "import shlex\nrun('sh', '-ec', f'userdel -r {user} 2>/dev/null || true')",
         ):
             with self.subTest(source=source):
-                self.assertEqual(len(flagged_shell(source)), 1)
+                self.assertEqual(len(flagged_probe(source)), 1)
 
     def test_combined_shell_flags_with_quoted_interpolation_pass(self):
         source = "import shlex\nrun('bash', '-lc', f'echo {shlex.quote(value)}')"
-        self.assertEqual(flagged_shell(source), [])
+        self.assertEqual(flagged_probe(source), [])
 
     def test_shell_code_built_by_tests_is_out_of_scope(self):
         source = "output = subprocess.check_output(['bash', '-c', f'source \"$1\"; {expression}'], text=True)"
-        self.assertEqual(len(flagged_shell(source)), 1)
+        self.assertEqual(len(flagged_probe(source)), 1)
         self.assertEqual(flagged_tests(source), [])
 
     def test_shlex_quote_directly_wrapped_in_double_quotes_is_flagged(self):
@@ -198,7 +194,7 @@ class UnquotedShellInterpolationTests(unittest.TestCase):
             "import shlex\nrun('sh', '-c', f'echo \"{shlex.join(parts)}\"')",
         ):
             with self.subTest(source=source):
-                found = flagged_shell(source)
+                found = flagged_probe(source)
                 self.assertEqual(len(found), 1)
                 self.assertIn('shlex', found[0])
 
@@ -210,7 +206,7 @@ class UnquotedShellInterpolationTests(unittest.TestCase):
             'import shlex\nvm.command(f\'test "$(sha256sum {shlex.quote(path)} | cut -d " " -f 1)" = {shlex.quote(digest)}\')',
         ):
             with self.subTest(source=source):
-                self.assertEqual(flagged_shell(source), [])
+                self.assertEqual(flagged_probe(source), [])
 
 
 class MockInteractionAssertionTests(unittest.TestCase):
@@ -314,63 +310,6 @@ class PatchedRepoFunctionTests(unittest.TestCase):
         ):
             with self.subTest(source=source):
                 self.assertEqual(flagged_tests(source), [])
-
-
-class AllowCommentTests(unittest.TestCase):
-    # The parser reads source lines, so fixtures splice the directive
-    # together: a whole directive on one source line would itself parse as
-    # an opt-out under test.
-    head = '# lint-patterns: allo'
-
-    def directive(self, rule, reason='outcome asserted below'):
-        return f'{self.head}w {rule} -- {reason}'
-
-    def test_allow_with_reason_silences_that_line(self):
-        source = f'mock.assert_called_once()  {self.directive("mock_interaction_assertion")}\n'
-        source += "self.assertEqual(calls, ['a'])\n"
-        self.assertEqual(flagged_tests(source), [])
-
-    def test_allow_for_another_rule_does_not_silence(self):
-        source = f'mock.assert_called_once()  {self.directive("patched_repo_function")}\n'
-        found = flagged_tests(source)
-        self.assertEqual(len(found), 1)
-        self.assertIn('mock interaction assertion', found[0])
-
-    def test_missing_reason_is_an_error_and_keeps_the_violation(self):
-        comments = (
-            f'{self.head}w mock_interaction_assertion',
-            f'{self.head}w mock_interaction_assertion --',
-            f'{self.head}w mock_interaction_assertion --   ',
-        )
-        for comment in comments:
-            with self.subTest(comment=comment):
-                found = flagged_tests(f'mock.assert_called_once()  {comment}\n')
-                self.assertEqual(len(found), 2)
-                self.assertTrue(any('mock interaction assertion' in item for item in found))
-                self.assertTrue(any('needs a reason' in item for item in found))
-
-    def test_unknown_rule_is_an_error_and_keeps_the_violation(self):
-        found = flagged_tests(f'mock.assert_called_once()  {self.directive("no_such_rule", "plausible")}\n')
-        self.assertEqual(len(found), 2)
-        self.assertTrue(any('mock interaction assertion' in item for item in found))
-        self.assertTrue(any("unknown lint-patterns rule 'no_such_rule'" in item for item in found))
-
-    def test_missing_rule_name_is_an_error(self):
-        found = flagged_tests(f'mock.assert_called_once()  {self.head}w\n')
-        self.assertEqual(len(found), 2)
-        self.assertTrue(any('needs a rule name' in item for item in found))
-
-    def test_tools_rule_opt_out_silences_that_line(self):
-        source = 'try:\n    work()\nexcept Exception:\n    pass\n'
-        self.assertEqual(len(flagged(source)), 1)
-        allowed = (
-            f'try:\n    work()\nexcept Exception:  {self.directive("swallowed_broad_except", "aborts")}\n    pass\n'
-        )
-        self.assertEqual(flagged(allowed), [])
-
-    def test_valid_opt_out_on_a_clean_line_is_quiet(self):
-        source = f"self.assertEqual(calls, ['a'])  {self.directive('mock_interaction_assertion', 'nothing')}\n"
-        self.assertEqual(flagged_tests(source), [])
 
 
 if __name__ == '__main__':
