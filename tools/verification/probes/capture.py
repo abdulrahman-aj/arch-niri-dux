@@ -1,6 +1,6 @@
 """OCR and QR capture acceptance behavior.
 
-A fullscreen window shows known text or a known QR code, the picker's saved
+A maximized window shows known text or a known QR code, the picker's saved
 last region is seeded, and the host confirms the pick with Enter, as a user would.
 """
 
@@ -8,8 +8,9 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
 from . import dispatch
-from .guest import record, user_command, wait_until, windows
+from .guest import record, screenshot, user_command, wait_until, windows
 
 TEXT = 'Dux reads this sentence'
 QR = 'https://example.com/dux-verify-qr'
@@ -25,7 +26,7 @@ def output_size():
 
 
 def show(kind):
-    """Show TEXT in a terminal, or QR in an image viewer, fullscreen."""
+    """Show TEXT in a terminal, or QR in an image viewer, across the screen."""
     close()
     if kind == 'text':
         command = [
@@ -37,29 +38,41 @@ def show(kind):
             '-e',
             'sh',
             '-c',
-            f'echo {TEXT}; sleep infinity',
+            'echo "$0"; exec sleep infinity',
+            TEXT,
         ]
+        match = APP_ID
     else:
         image = Path('/tmp/verify-capture-qr.png')
         user_command('dms', 'qr', '--no-render', '--module-size', '12', '-o', str(image), QR)
         command = ['loupe', str(image)]
+        match = 'org.gnome.Loupe'
     user_command('niri', 'msg', 'action', 'spawn', '--', *command)
-    match = APP_ID if kind == 'text' else 'org.gnome.Loupe'
     window = wait_until('Capture sample window', lambda: next((w for w in windows() if w.get('app_id') == match), None))
     user_command('niri', 'msg', 'action', 'focus-window', '--id', str(window['id']))
-    user_command('niri', 'msg', 'action', 'fullscreen-window', '--id', str(window['id']))
-    width, height = output_size()
-    wait_until(
-        'Capture sample fullscreen',
-        lambda: next(w for w in windows() if w['id'] == window['id'])['layout']['window_size'] == [width, height],
-        timeout=15,
-    )
+    # Maximized, not fullscreen: Niri draws a fullscreen window over Dux's notifications.
+    user_command('niri', 'msg', 'action', 'maximize-column')
+    width, _ = output_size()
+
+    def wide():
+        current = next((w for w in windows() if w['id'] == window['id']), None)
+        assert current is not None, 'The capture sample window closed.'
+        return current['layout']['window_size'][0] >= width * 0.9
+
+    wait_until('Capture sample maximized', wide, timeout=15)
+    # Let the resize animation finish before anything is captured.
+    time.sleep(1.5)
 
 
 def close():
-    subprocess.run(
-        ['pkill', '-u', 'tester', '-f', f'^alacritty --class {APP_ID}|^loupe /tmp/verify-capture'], check=False
-    )
+    # Also a picker a failed step left open: it holds the keyboard.
+    pattern = f'^alacritty --class {APP_ID}|^loupe /tmp/verify-capture|arch-niri-dux-capture|^dms screenshot region'
+    subprocess.run(['pkill', '-u', 'tester', '-f', pattern], check=False)
+
+
+def picker_open():
+    layers = json.loads(user_command('niri', 'msg', '--json', 'layers', capture=True).stdout)
+    return any(layer['namespace'] == 'dms-screenshot' for layer in layers)
 
 
 def start(kind, region):
@@ -69,19 +82,14 @@ def start(kind, region):
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps({'last_region': {'x': x, 'y': y, 'width': width - x, 'height': height - y}}))
     subprocess.run(['chown', '-R', 'tester:tester', str(STATE.parent)], check=True)
-    user_command('sh', '-c', f'printf %s {SENTINEL} | wl-copy')
     STATUS.unlink(missing_ok=True)
-    user_command('niri', 'msg', 'action', 'spawn', '--', 'sh', '-c', f'arch-niri-dux-capture {kind}; echo $? >{STATUS}')
-    # The picker is up once dms has a region selector process waiting.
-    wait_until(
-        'Region picker open',
-        lambda: (
-            subprocess.run(
-                ['pgrep', '-u', 'tester', '-f', '^dms screenshot region'], stdout=subprocess.DEVNULL, check=False
-            ).returncode
-            == 0
-        ),
-    )
+    capture = 'arch-niri-dux-capture "$0"; echo $? >"$1"'
+    user_command('niri', 'msg', 'action', 'spawn', '--', 'sh', '-c', capture, kind, str(STATUS))
+    # Enter reaches the picker only once its keyboard-exclusive layer is mapped.
+    wait_until('Region picker open', picker_open)
+    screenshot(f'capture-{kind}-{region}-region.png')
+    # After the screenshot: Niri copies screenshots to the clipboard too.
+    user_command('wl-copy', SENTINEL)
 
 
 def finished(kind, expected):

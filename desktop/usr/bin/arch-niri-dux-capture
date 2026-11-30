@@ -10,12 +10,14 @@ if [[ ${1:-} != text && ${1:-} != qr ]]; then
     exit 2
 fi
 
-notify() { dms notify -a 'Capture' -i "$1" "$2" "${3:-}"; }
+# -- because OCR text can start with a dash.
+notify() { dms notify -a 'Capture' -i "$1" -- "$2" "${3:-}"; }
 
 image=$(mktemp --tmpdir="${XDG_RUNTIME_DIR:?}" capture.XXXXXX.png) || exit 1
 trap 'rm -f "${image}"' EXIT
 # Escape cancels the pick and leaves the file empty.
-dms screenshot region --stdout --no-file --no-clipboard --no-notify >"${image}" 2>/dev/null
+# With --stdout, dms neither saves a file nor touches the clipboard.
+dms screenshot region --stdout >"${image}" 2>/dev/null
 [[ -s ${image} ]] || exit 0
 
 case $1 in

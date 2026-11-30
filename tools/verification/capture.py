@@ -11,7 +11,9 @@ from tools.verification.payload import probe
 def wait_text(vm, name, phrase, timeout=30):
     deadline = time.monotonic() + timeout
     while True:
-        path = vm.screenshot(name)
+        # QMP screendumps have no surface under VirGL; Niri's own screenshot always works.
+        probe(vm, 'guest', 'screenshot', f'{name}.png')
+        path = vm.directory / f'{name}.png'
         text = subprocess.check_output(['tesseract', str(path), 'stdout'], text=True, stderr=subprocess.DEVNULL)
         text = ' '.join(text.lower().split())
         if phrase in text:
@@ -24,7 +26,6 @@ def wait_text(vm, name, phrase, timeout=30):
 
 def capture(vm, kind, region, expected, notice):
     probe(vm, 'capture', 'start', kind, region)
-    vm.screenshot(f'capture-{kind}-{expected}-region')
     vm.chord('ret')
     probe(vm, 'capture', 'finished', kind, expected)
     wait_text(vm, f'capture-{kind}-{expected}', notice)
