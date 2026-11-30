@@ -40,6 +40,9 @@ Shift+Print, or Capture in the menu, starts `arch-niri-dux-screenrecord`
 stops it and saves an MP4 to Videos. It uses gpu-screen-recorder, as Omarchy
 does: KMS capture needs no portal dialog, and encoding falls back to the CPU
 without a hardware encoder. Dux's region picker supplies the region.
+Omitted from Omarchy's recorder: webcam overlay, wf-recorder fallback,
+post-processing, and its 4K resolution cap (very large outputs may encode as
+HEVC). A region must sit on one output.
 
 ## Applications and session defaults
 

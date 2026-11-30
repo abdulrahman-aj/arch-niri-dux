@@ -152,7 +152,9 @@ def screen_recording():
     wait_until('Screen recording running', lambda: user_command('arch-niri-dux-screenrecord', 'status').returncode == 0)
     time.sleep(3)
     user_command('arch-niri-dux-screenrecord', 'stop')
-    (recording,) = set(videos.glob('*.mp4')) - before
+    new = set(videos.glob('*.mp4')) - before
+    assert len(new) == 1, f'Expected one new recording in {videos}, found {sorted(new)}.'
+    (recording,) = new
     probe = json.loads(
         run(
             'ffprobe',
