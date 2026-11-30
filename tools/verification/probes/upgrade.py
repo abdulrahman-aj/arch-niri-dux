@@ -258,10 +258,23 @@ def published_repository():
         run('pacman', '--config', str(configuration), '-Syyu', '--noconfirm')
         # Force downloads into an empty cache even when this ISO already has
         # the current version. Package identity must match the signed ISO input.
-        # The pinned Omarchy boot packages install from our repository too, so
-        # -Syu never follows Omarchy's moving tip for them.
-        packages = manifest['packages'] + manifest['apps'] + manifest.get('omarchy', [])
-        run('pacman', '--config', str(configuration), '-S', '--noconfirm', *(package['name'] for package in packages))
+        ours = manifest['packages'] + manifest['apps']
+        run('pacman', '--config', str(configuration), '-S', '--noconfirm', *(package['name'] for package in ours))
+        # The pinned Omarchy packages include the NVIDIA 580xx driver, whose Arch
+        # dependencies (dkms, multilib) Pages does not serve and this install
+        # lacks. Download only: pacman still checks each signature and checksum.
+        omarchy = manifest.get('omarchy', [])
+        run(
+            'pacman',
+            '--config',
+            str(configuration),
+            '-Sw',
+            '--noconfirm',
+            '--nodeps',
+            '--nodeps',
+            *(package['name'] for package in omarchy),
+        )
+        packages = ours + omarchy
         for package in packages:
             payload = cache / package['filename']
             hashes[package['name']] = digest(payload)

@@ -6,7 +6,8 @@ tag=${2:?Usage: make rehearse-release ARGS='ISO TAG'}
 mkdir -p out/rehearsal-repo
 bsdtar -xf "$iso" -C out/rehearsal-repo repo
 chmod u+w out/rehearsal-repo/repo
-cmp out/integration/arch-niri-dux.db out/rehearsal-repo/repo/offline.db
+# The database must come from this ISO's build: only that build's identity signed it.
+cmp out/integration/integration.manifest.json out/rehearsal-repo/repo/integration.manifest.json
 cp out/integration/arch-niri-dux.db* out/rehearsal-repo/repo/
 rm -f out/rehearsal-port
 python3 -m tools.build.serve_state --directory out/rehearsal-repo/repo --port-file out/rehearsal-port >out/rehearsal-http.log 2>&1 &

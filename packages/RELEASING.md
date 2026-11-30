@@ -57,7 +57,7 @@ After `make iso-development`, set `iso` to that ISO and `tag` to its manifest ve
 ```sh
 make rehearse-release ARGS="$iso $tag"
 ```
-Use the database from the same build as the ISO. The rehearsal provisions the ISO's offline trust into the disposable target before boot and uses its exact payload. It requires signed packages and database, and skips ISO authorization staging. Remove the disposable repository and stopped VM disk afterward. Every run requires a fresh evidence directory, including retries.
+Use the database from the same build as the ISO. It lists only what Pages serves, so a dependency Pages lacks fails the rehearsal as it would fail `make verify-release`. The rehearsal provisions the ISO's offline trust into the disposable target before boot and uses its exact payload. It requires signed packages and database, and skips ISO authorization staging. Remove the disposable repository and stopped VM disk afterward. Every run requires a fresh evidence directory, including retries.
 
 ## Authorize and distribute an ISO
 
