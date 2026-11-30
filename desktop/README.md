@@ -51,6 +51,8 @@ accounts add a user migration and update the skel seed.
 
 The update seed puts our release button on the main bar, right of the clock,
 visible only when Dux's updater reports a newer arch-niri-dux release.
+While it shows, any pacman transaction (such as `pacman -Syu` in a terminal)
+makes Dux recheck, so the button clears within seconds of the update.
 Clicking opens Dux's updater; Update All runs `pacman -Syu`. Move or remove it
 in Dux Settings, Bar. The seeded bar copies Dux 2.1 defaults; re-sync it when
 a Dux update changes its default bar.
