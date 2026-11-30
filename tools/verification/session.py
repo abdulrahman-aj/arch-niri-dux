@@ -26,6 +26,11 @@ def main():
         help='Install this NVIDIA driver list without a card; the run never becomes a verify-fast fixture',
     )
     parser.add_argument(
+        '--compositor',
+        choices=('niri', 'hyprland', 'both'),
+        help='Install this desktop; acceptance stages are Niri-only, so Hyprland runs fail after install',
+    )
+    parser.add_argument(
         '--keep',
         action='store_true',
         help='On failure keep the guest running for debugging; the disk is still unlinked',

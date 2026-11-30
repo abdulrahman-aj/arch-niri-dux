@@ -69,6 +69,8 @@ def run_full(args, parser):
         configuration['swap_gib'] = args.swap_gib
     if args.nvidia is not None:
         configuration['nvidia'] = args.nvidia
+    if args.compositor is not None:
+        configuration['compositor'] = args.compositor
     config_file = directory / 'install.json'
     config_file.write_text(json.dumps(configuration))
     config_file.chmod(0o600)
@@ -86,6 +88,7 @@ def run_full(args, parser):
             'verification_scripts': probe_hashes,
             'stages': [name for name, _ in stages],
             'nvidia': args.nvidia,
+            'compositor': args.compositor,
         }
     )
     evidence.key(PASSWORD)

@@ -2,7 +2,7 @@
 """Pin Arch to one archive date, and fetch its verified packages for an ISO.
 
 `resolve` runs on the host (`make lock`) and refreshes packages/archive-date,
-the Omarchy pin, and the vendored Dux Niri files. `fetch` runs in
+the Omarchy pin, and the vendored Dux Niri and Hyprland files. `fetch` runs in
 the builder VM and never changes the pins: it downloads the requested package
 lists with pacman and checks each signature against keys/trusted-packagers.gpg.
 """
@@ -48,6 +48,15 @@ VENDORED = (
     ('niri-layout.kdl', 'desktop/usr/share/arch-niri-dux/niri/dms/layout.kdl'),
     ('niri-alttab.kdl', 'desktop/usr/share/arch-niri-dux/niri/dms/alttab.kdl'),
     ('niri-input.kdl', 'desktop/usr/share/arch-niri-dux/niri/dms/input.kdl'),
+    ('hyprland.lua', 'desktop/usr/share/arch-niri-dux/hypr/hyprland.lua'),
+    ('hypr-binds.lua', 'desktop/usr/share/arch-niri-dux/hypr/dms/binds.lua'),
+    ('hypr-binds-user.lua', 'desktop/usr/share/arch-niri-dux/hypr/dms/binds-user.lua'),
+    ('hypr-colors.lua', 'desktop/usr/share/arch-niri-dux/hypr/dms/colors.lua'),
+    ('hypr-layout.lua', 'desktop/usr/share/arch-niri-dux/hypr/dms/layout.lua'),
+    ('hypr-outputs.lua', 'desktop/usr/share/arch-niri-dux/hypr/dms/outputs.lua'),
+    ('hypr-cursor.lua', 'desktop/usr/share/arch-niri-dux/hypr/dms/cursor.lua'),
+    ('hypr-input.lua', 'desktop/usr/share/arch-niri-dux/hypr/dms/input.lua'),
+    ('hypr-windowrules.lua', 'desktop/usr/share/arch-niri-dux/hypr/dms/windowrules.lua'),
 )
 DATE_PATTERN = re.compile(r'\d{4}/\d{2}/\d{2}\n')
 
@@ -334,8 +343,7 @@ def resolve(root, date=None):
         pinned_closure(pinned, arch_requested, direct_arch, pathlib.Path(directory))
     tag = 'v' + pkgver.split('-')[0].split(':')[-1]
     base = f'https://raw.githubusercontent.com/duxlabs-dev/dux-shell/{tag}/core/internal/config/embedded/'
-    suffixes = ('niri.kdl', 'niri-binds.kdl', 'niri-colors.kdl', 'niri-layout.kdl', 'niri-alttab.kdl', 'niri-input.kdl')
-    contents = [fetch_url(base + suffix) for suffix in suffixes]
+    contents = [fetch_url(base + suffix) for suffix, _ in VENDORED]
     # Every network read succeeded; now rewrite the pins and vendored files.
     vendor_desktop(root, tag, contents)
     (root / 'packages/omarchy-pin.json').write_text(json.dumps(pin, indent=2) + '\n')

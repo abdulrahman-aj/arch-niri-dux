@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The greeter runs on Niri when it is installed, otherwise on Hyprland. Either
+# way it lists every session in /usr/share/wayland-sessions.
+if command -v niri >/dev/null; then
+    exec dms-greeter --command niri
+fi
+exec dms-greeter --command hyprland
