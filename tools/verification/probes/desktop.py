@@ -393,10 +393,14 @@ def notification_keys():
     wait_until('Notification popup', lambda: popups() == 1, timeout=15)
     press('Mod+Alt+Comma')
     wait_until('Mod+Alt+Comma dismissed the notification', lambda: outcome(dismissed) == ['closed'], timeout=15)
+    # A closed popup stays on screen while it animates out; let it go so the
+    # next count only sees new popups.
+    wait_until('No notification popups', lambda: popups() == 0, timeout=15)
     invoked = notify('notification-invoke')
     wait_until('Notification popup', lambda: popups() == 1, timeout=15)
     press('Mod+Ctrl+Comma')
     wait_until('Mod+Ctrl+Comma ran the default action', lambda: outcome(invoked) == ['default', 'closed'], timeout=15)
+    wait_until('No notification popups', lambda: popups() == 0, timeout=15)
     cleared = [notify('notification-clear-1'), notify('notification-clear-2')]
     wait_until('Two notification popups', lambda: popups() == 2, timeout=15)
     press('Mod+Shift+Comma')
