@@ -40,10 +40,14 @@ is_on() {
 }
 
 main_menu() {
-    menu Go apps \
+    # While recording, the first row stops it, so stopping is one Enter away.
+    local stop=()
+    arch-niri-dux-screenrecord status && stop=('Stop recording|stop_circle')
+    menu Go apps "${stop[@]}" \
         'Apps|apps' 'Learn|school' 'Capture|screenshot_region' 'Toggle|toggle_on' \
         'Style|palette' 'Setup|tune' 'Update|system_update' 'About|info' 'System|power_settings_new'
     case ${REPLY} in
+        'Stop recording') exec arch-niri-dux-screenrecord stop ;;
         Apps) ipc spotlight openWith apps ;;
         Learn) learn_menu ;;
         Capture) capture_menu ;;
@@ -74,12 +78,16 @@ learn_menu() {
 capture_menu() {
     menu Capture screenshot_region \
         'Screenshot region|screenshot_region' 'Screenshot window|select_window' \
-        'Screenshot screen|fullscreen' 'Pick a color|colorize'
+        'Screenshot screen|fullscreen' 'Record screen|videocam' 'Record region|screen_record' \
+        'Record screen with audio|mic' 'Pick a color|colorize'
     case ${REPLY} in
         # exec: a region pick outlives the menu, and a second press kills menu shells.
         'Screenshot region') exec dms screenshot ;;
         'Screenshot window') exec dms screenshot window ;;
         'Screenshot screen') exec dms screenshot full ;;
+        'Record screen') exec arch-niri-dux-screenrecord screen ;;
+        'Record region') exec arch-niri-dux-screenrecord region ;;
+        'Record screen with audio') exec arch-niri-dux-screenrecord screen audio ;;
         'Pick a color') ipc color-picker toggle ;;
         *) main_menu ;;
     esac

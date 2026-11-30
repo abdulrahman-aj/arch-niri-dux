@@ -1,0 +1,124 @@
+#!/bin/bash
+# Start or stop a screen recording, after Omarchy's omarchy-capture-screenrecording.
+# Usage: arch-niri-dux-screenrecord [screen|region] [audio]   start (or stop if running)
+#        arch-niri-dux-screenrecord stop | status
+#
+# gpu-screen-recorder captures through KMS (its package grants gsr-kms-server
+# cap_sys_admin), so no portal dialog interrupts the start. It encodes on the
+# GPU and falls back to the CPU where there is no hardware encoder, as in VMs.
+# Dux's region picker supplies the geometry slurp gives Omarchy.
+set -u
+
+runtime=${XDG_RUNTIME_DIR:?}
+pidfile=${runtime}/arch-niri-dux-screenrecord.pid
+current=${runtime}/arch-niri-dux-screenrecord.file
+log=${runtime}/arch-niri-dux-screenrecord.log
+
+# Our recorder only: a pid we started, still running gpu-screen-recorder, so a
+# replay buffer or other gpu-screen-recorder the user runs is left alone.
+recorder_pid() {
+    local pid comm
+    read -r pid 2>/dev/null <"${pidfile}" || return 1
+    read -r comm 2>/dev/null <"/proc/${pid}/comm" || return 1
+    [[ ${comm} == gpu-screen-reco ]] && echo "${pid}"
+}
+
+fail() {
+    dms notify -a 'Screen recording' -u critical 'Screen recording failed' "Details: ${log}"
+}
+
+stop() {
+    local pid file tries=0
+    pid=$(recorder_pid) || return 0
+    # SIGINT makes gpu-screen-recorder finish the MP4; other signals leave it unplayable.
+    kill -INT "${pid}"
+    # CPU encoding can take a while to flush; never announce a file still being written.
+    while [[ -e /proc/${pid} ]] && ((tries++ < 300)); do sleep 0.1; done
+    if [[ -e /proc/${pid} ]]; then
+        fail
+        return 1
+    fi
+    file=$(cat "${current}" 2>/dev/null) || file=''
+    rm -f "${pidfile}" "${current}"
+    if [[ -n ${file} && -s ${file} ]]; then
+        dms notify -a 'Screen recording' -i media-record 'Screen recording saved' "${file##*/}" --file "${file}"
+    else
+        fail
+    fi
+}
+
+# AMD Polaris can hang its encoder mid-recording, and the CPU fallback cannot
+# recover a hung GPU (Omarchy #9555), so Polaris encodes on the CPU from the
+# start. IDs are amdgpu's POLARIS10/11/12 and VEGAM, read from sysfs.
+needs_cpu_encoder() {
+    local polaris=' 0x67c0 0x67c1 0x67c2 0x67c4 0x67c7 0x67c8 0x67c9 0x67ca 0x67cc 0x67cf 0x67d0 0x67d4
+        0x67df 0x6fdf 0x67e0 0x67e1 0x67e3 0x67e7 0x67e8 0x67e9 0x67eb 0x67ef 0x67ff 0x6980 0x6981 0x6985
+        0x6986 0x6987 0x698f 0x6995 0x6997 0x699f 0x694c 0x694e 0x694f '
+    local device vendor id
+    for device in /sys/bus/pci/devices/*; do
+        read -r vendor 2>/dev/null <"${device}/vendor" || continue
+        read -r id 2>/dev/null <"${device}/device" || continue
+        [[ ${vendor} == 0x1002 && ${polaris} == *" ${id}"[[:space:]]* ]] && return 0
+    done
+    return 1
+}
+
+start() {
+    local mode=$1 audio=$2 target geometry dir file pid
+    case ${mode} in
+        region)
+            # Prints "X,Y WxH" in logical coordinates; Escape cancels.
+            geometry=$(dms screenshot region -g) || return 0
+            [[ ${geometry} =~ ^(-?[0-9]+),(-?[0-9]+)\ ([0-9]+)x([0-9]+)$ ]] || return 0
+            target="${BASH_REMATCH[3]}x${BASH_REMATCH[4]}+${BASH_REMATCH[1]}+${BASH_REMATCH[2]}"
+            ;;
+        *)
+            target=$(niri msg -j focused-output) || return 1
+            target=$(jq -r .name <<<"${target}")
+            ;;
+    esac
+
+    dir=$(xdg-user-dir VIDEOS 2>/dev/null) || dir=''
+    # xdg-user-dir answers $HOME when no Videos directory is configured.
+    [[ -n ${dir} && ${dir} != "${HOME}" ]] || dir=${HOME}/Videos
+    mkdir -p "${dir}"
+    file="${dir}/Screen recording $(date '+%Y-%m-%d %H-%M-%S').mp4"
+
+    local args=(-w "${target}" -f 60 -k auto -fallback-cpu-encoding yes -o "${file}")
+    needs_cpu_encoder && args+=(-encoder cpu)
+    # AAC rather than the default Opus: more players and upload sites accept it in MP4.
+    [[ ${audio} == audio ]] && args+=(-a 'default_output|default_input' -ac aac)
+    printf '%s\n' "${file}" >"${current}"
+    # setsid leaves the recorder out of a menu's process group; 9>&- keeps the
+    # start lock from living on in it.
+    setsid gpu-screen-recorder "${args[@]}" >"${log}" 2>&1 9>&- &
+    pid=$!
+    echo "${pid}" >"${pidfile}"
+
+    # A recorder that cannot start exits within a moment; say so instead of
+    # leaving the user to find an empty file later. A stop in that moment
+    # removes the pid file and has already reported.
+    sleep 1
+    [[ -e ${pidfile} ]] || return 0
+    if recorder_pid >/dev/null; then
+        dms notify -a 'Screen recording' -i media-record 'Recording' 'Press Shift+Print to stop.'
+    else
+        rm -f "${pidfile}" "${current}"
+        fail
+    fi
+}
+
+case ${1:-screen} in
+    stop) stop ;;
+    status) recorder_pid >/dev/null ;;
+    *)
+        if recorder_pid >/dev/null; then
+            stop
+        else
+            # One start at a time: a press while the region picker is open does nothing.
+            exec 9>"${runtime}/arch-niri-dux-screenrecord.lock"
+            flock -n 9 || exit 0
+            start "${1:-screen}" "${2:-}"
+        fi
+        ;;
+esac

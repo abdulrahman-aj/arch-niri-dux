@@ -35,6 +35,15 @@ Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
 Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
 settings pages; Escape steps back a level, and a second press closes it.
 
+Shift+Print, or Capture in the menu, starts `arch-niri-dux-screenrecord`
+(screen, region or screen with audio); Shift+Print or the menu's first row
+stops it and saves an MP4 to Videos. It uses gpu-screen-recorder, as Omarchy
+does: KMS capture needs no portal dialog, and encoding falls back to the CPU
+without a hardware encoder. Dux's region picker supplies the region.
+Omitted from Omarchy's recorder: webcam overlay, wf-recorder fallback,
+post-processing, and its 4K resolution cap (very large outputs may encode as
+HEVC). A region must sit on one output.
+
 ## Applications and session defaults
 
 Fresh users get Papers (PDF), Loupe (images), Text Editor, Celluloid (video),
