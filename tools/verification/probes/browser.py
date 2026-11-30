@@ -167,9 +167,10 @@ def capture_confirmable():
             window.get('is_focused') and window.get('app_id', '').lower().startswith('chromium') for window in windows()
         ):
             return False
-        # Chromium previews the screen the portal granted through PipeWire;
-        # an active link from Niri's screencast output to Chromium's input
-        # means its dialog holds that source and Share is enabled.
+        # Chromium previews the screen the portal granted through PipeWire.
+        # Screenshots taken as soon as an active link from Niri's screencast
+        # to Chromium appeared all showed Share enabled, some before the first
+        # preview frame had drawn.
         nodes, links = {}, []
         for obj in json.loads(user_command('pw-dump', capture=True).stdout):
             info = obj.get('info') or {}
