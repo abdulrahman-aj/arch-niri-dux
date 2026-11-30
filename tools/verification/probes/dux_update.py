@@ -12,7 +12,9 @@ Dux's own check finds the newer arch-niri-dux, with no rescan or visibility
 workaround. The host clicks the button, sends Update All's request, types the
 password into Dux's real authentication dialog, and checks the installed
 release end to end. Dux runs `pkexec pacman -Syu --needed --noconfirm`
-through its pacman backend because no AUR helper is installed.
+through its pacman backend because no AUR helper is installed. Finally it
+offers another release and installs it with pacman outside Dux, which must
+clear the button within seconds rather than at the next scheduled check.
 """
 
 import json
@@ -59,16 +61,16 @@ def installed():
     return subprocess.check_output(['pacman', '-Q', *PACKAGES], text=True).strip()
 
 
-def build_candidate():
-    """Build our packages one pkgrel step newer for Dux's updater to find."""
+def build_candidate(step):
+    """Build our packages a pkgrel step newer for Dux's updater to find."""
     user = pwd.getpwnam('tester')
     source = WORK / 'source'
     source.mkdir()
     run('tar', '-xf', str(EVIDENCE / 'integration-input/integration.tar'), '-C', str(source))
     recipe = (EVIDENCE / 'integration-input/PKGBUILD').read_text()
-    # N.1 sorts between this release and the integration upgrade's N+1 and N+2
-    # candidates, so that later stage still upgrades from what we install.
-    recipe, changes = re.subn(r'^pkgrel=(\d+)$', r'pkgrel=\1.1', recipe, flags=re.MULTILINE)
+    # N.1 and N.2 sort between this release and the integration upgrade's N+1
+    # and N+2 candidates, so that later stage still upgrades from what we install.
+    recipe, changes = re.subn(r'^pkgrel=(\d+)$', rf'pkgrel=\g<1>.{step}', recipe, flags=re.MULTILINE)
     assert changes == 1
     recipe_path = source / 'packages/integration/PKGBUILD'
     recipe_path.parent.mkdir(parents=True)
@@ -214,7 +216,7 @@ def prepare():
     WORK.mkdir(mode=0o755)
     try:
         candidate_version = None
-        packages = build_candidate()
+        packages = build_candidate(1)
         for package in packages.glob('arch-niri-dux-[0-9]*.pkg.tar.zst'):
             candidate_version = subprocess.check_output(['pacman', '-Qp', str(package)], text=True).split()[1]
         assert candidate_version, 'Candidate arch-niri-dux package was not built.'
@@ -340,6 +342,64 @@ def check():
         )
     finally:
         restore_pacman_conf()
+
+
+def pending_release(current):
+    # Dux sends null rather than an empty list when nothing is pending.
+    return next((package for package in current['packages'] or () if package['name'] == 'arch-niri-dux'), None)
+
+
+def outside():
+    """pacman -Syu outside Dux clears the button within seconds.
+
+    Dux rechecks only on its schedule or after its own upgrades; our plugin
+    asks for a recheck once pacman's log goes quiet. The button shows exactly
+    while Dux's state lists a newer arch-niri-dux, so the state stands in for it.
+    """
+    try:
+        for name in ('source', 'build', 'packages'):
+            shutil.rmtree(WORK / name)
+        packages = build_candidate(2)
+        candidate = subprocess.check_output(
+            ['pacman', '-Qp', str(next(packages.glob('arch-niri-dux-[0-9]*.pkg.tar.zst')))], text=True
+        ).split()[1]
+        use_fixture_repository(packages)
+        daemon_request('sysupdate.refresh')
+
+        def offered():
+            current = state()
+            release = pending_release(current)
+            return current['phase'] == 'idle' and release and release['toVersion'] == candidate and current
+
+        offer = wait_until('Dux offering the next release', offered)
+        run('pacman', '-Syu', '--noconfirm')
+        installed_at = time.monotonic()
+
+        def cleared():
+            current = state()
+            return current['phase'] == 'idle' and not pending_release(current) and current
+
+        try:
+            after = wait_until('Dux dropping the installed release', cleared, timeout=30)
+        except TimeoutError:
+            record('dux-update-state', state())
+            raise
+        # Not the scheduled check: that runs one 5-minute interval after the offer's.
+        assert after['lastCheckUnix'] < offer['nextCheckUnix'], (offer, after)
+        record(
+            'dux-update-outside',
+            {
+                'trigger': 'pacman -Syu as root outside Dux',
+                'offered': pending_release(offer),
+                'installed': installed().splitlines(),
+                'cleared_seconds_after_pacman': round(time.monotonic() - installed_at, 1),
+                'offer_check': offer['lastCheckUnix'],
+                'clearing_check': after['lastCheckUnix'],
+                'next_scheduled_check': offer['nextCheckUnix'],
+            },
+        )
+    finally:
+        restore_pacman_conf()
     # Back to the shipped 6-hour interval for later stages.
     set_interval(SIX_HOURS)
     shutil.rmtree(WORK)
@@ -355,5 +415,6 @@ if __name__ == '__main__':
             'panel-screenshot': lambda: screenshot(PANEL),
             'prompt-screenshot': lambda: screenshot(PROMPT),
             'check': check,
+            'outside': outside,
         },
     )
