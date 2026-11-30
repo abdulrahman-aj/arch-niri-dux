@@ -161,6 +161,8 @@ def firmware_check():
     devices = json.loads(user_command('fwupdmgr', 'get-devices', '--json', capture=True).stdout)['Devices']
     # Without network the flow must say so and stop, not hang or report success.
     # fwupdmgr downloads metadata itself, so a new network namespace cuts it off.
+    # A new session drops the serial console's controlling terminal, which the
+    # flow would otherwise wait on for its closing keypress.
     offline = subprocess.run(
         ['unshare', '--net', 'runuser', '-u', 'tester', '--', 'arch-niri-dux-update-firmware'],
         stdin=subprocess.DEVNULL,
@@ -169,16 +171,26 @@ def firmware_check():
         text=True,
         timeout=120,
         check=False,
+        start_new_session=True,
     )
     print(offline.stdout, flush=True)
     assert offline.returncode not in (0, 2), offline.returncode
+    # The step after a refresh: with nothing to install, update exits 2 without asking.
+    nothing = subprocess.run(
+        ['runuser', '-u', 'tester', '--', 'fwupdmgr', 'update'],
+        stdin=subprocess.DEVNULL,
+        timeout=120,
+        check=False,
+        start_new_session=True,
+    )
+    assert nothing.returncode == 2, nothing.returncode
     after = boot_state()
     changed = sorted(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
     assert not changed, changed
     record(
         'firmware-check',
         {
-            'devices': sorted(device.get('Name', '?') for device in devices),
+            'devices': sorted(device.get('Name', device['DeviceId']) for device in devices),
             'offline_refresh_exit': offline.returncode,
             'boot_paths_unchanged': len(after),
         },

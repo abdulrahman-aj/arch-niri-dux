@@ -35,6 +35,14 @@ Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
 Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
 settings pages; Escape steps back a level, and a second press closes it.
 
+Update › Firmware opens a terminal running `arch-niri-dux-update-firmware`:
+it refreshes fwupd's LVFS metadata, then `fwupdmgr update` lists each update
+and asks before installing it or rebooting. Nothing reaches the ESP or EFI
+variables before that answer. fwupd finds the ESP at `/boot` through udisks2;
+on an alongside install next to another Linux's GRUB, shim or systemd-boot
+ESP, fwupd prefers that ESP, and Capsule-on-Disk firmware then never sees the
+staged update (fwupd reports it failed after the reboot).
+
 ## Applications and session defaults
 
 Fresh users get Papers (PDF), Loupe (images), Text Editor, Celluloid (video),
