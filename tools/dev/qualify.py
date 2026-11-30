@@ -305,7 +305,7 @@ def parse_args(argv=None):
 def main(argv=None):
     args, forward = parse_args(argv)
     if any(arg == '--directory' or arg.startswith('--directory=') for arg in forward):
-        raise SystemExit('refusing --directory: qualify keeps each step under out/qualify/<head>/ to check its marker')
+        raise SystemExit('refusing --directory: qualify keeps step evidence under out/qualify/<head>/')
     check_clean(git('status', '--porcelain'))
     sha = git('rev-parse', 'HEAD').strip()
     files = changed_files()

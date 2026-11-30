@@ -1,5 +1,6 @@
 """Qualification tiers, dirty-tree refusal, fail-fast runs and evidence records."""
 
+import os
 import re
 import shlex
 import subprocess
@@ -8,6 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.fake_commands import mark
 from tools.dev import qualify
 
 
@@ -223,25 +225,34 @@ class EvidenceTests(unittest.TestCase):
 
     def test_vm_step_without_its_marker_fails_despite_exit_zero(self):
         # A VM step that exits 0 but never wrote its marker (say, a dropped
-        # dispatch) must fail qualification and stop later steps.
-        def runner(argv, log):
-            Path(log).write_text('fake log\n')
-            if argv[1] == 'verify-fast':
-                directory = Path(shlex.split(argv[2].removeprefix('ARGS='))[-1])
-                directory.mkdir(parents=True)
-                (directory / 'FAST-PASSED').write_text('ok\n')
-            return 0
+        # dispatch) must fail qualification and make qualify itself.
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as bindir:
+            repo = Path(root)
 
-        with tempfile.TemporaryDirectory() as root:
-            evidence = Path(root)
-            results = qualify.execute(['verify-fast', 'verify', 'lint'], evidence, [], None, runner=runner)
-            qualify.write_evidence(evidence, 'a' * 40, 'probe', 'reason', results)
-            text = (evidence / 'EVIDENCE.md').read_text()
-        self.assertEqual(
-            [(result.step, result.failed) for result in results], [('verify-fast', False), ('verify', True)]
-        )
+            def git(*args):
+                return subprocess.run(['git', *args], cwd=repo, check=True, capture_output=True, text=True).stdout
+
+            git('init', '-b', 'main')
+            git('config', 'user.email', 't@t')
+            git('config', 'user.name', 't')
+            git('commit', '--allow-empty', '-m', 'base')
+            git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+            (repo / 'tools/verification').mkdir(parents=True)
+            (repo / 'tools/verification/stages.py').write_text('changed\n')
+            (repo / '.gitignore').write_text('out/\n')
+            git('add', '.')
+            git('commit', '-m', 'probe change')
+            make = Path(bindir) / 'make'
+            make.write_text('#!/bin/sh\nexit 0\n')
+            make.chmod(0o755)
+            ran = mark(make, Path(bindir) / 'make-ran')
+            path = f'{bindir}:{os.environ["PATH"]}'
+            with patch.object(qualify, 'ROOT', repo), patch.dict(os.environ, {'PATH': path}):
+                code = qualify.main([])
+            text = (repo / 'out/qualify' / git('rev-parse', 'HEAD').strip() / 'EVIDENCE.md').read_text()
+            self.assertTrue(ran.is_file())
+        self.assertNotEqual(code, 0)
         self.assertIn('FAIL at verify (exit 0, ACCEPTANCE-PASSED missing)', text)
-        self.assertIn('FAST-PASSED present', text)
 
 
 if __name__ == '__main__':
