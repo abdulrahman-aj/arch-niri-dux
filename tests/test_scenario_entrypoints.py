@@ -1,5 +1,6 @@
 """Run the real CLI guards in fresh interpreters before VM work."""
 
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -9,7 +10,6 @@ from textwrap import dedent
 import unittest
 
 from tests.fake_commands import mark
-from tests.git_isolation import sanitized_env
 
 
 class ScenarioEntrypointTests(unittest.TestCase):
@@ -69,7 +69,7 @@ class ScenarioEntrypointTests(unittest.TestCase):
                     str(directory),
                 ],
                 cwd=Path(__file__).resolve().parents[1],
-                env=sanitized_env() | {'PATH': str(case_bin), 'XDG_CACHE_HOME': str(root / 'cache')},
+                env=os.environ | {'PATH': str(case_bin), 'XDG_CACHE_HOME': str(root / 'cache')},
                 capture_output=True,
                 text=True,
                 check=False,

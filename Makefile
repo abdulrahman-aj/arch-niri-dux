@@ -1,4 +1,4 @@
-.PHONY: lock iso iso-development iso-checksums try verify verify-fast verify-release verify-hibernate lint lint-in-dev fmt test build-test verify-alongside provision-alongside fetch-alongside qualify help
+.PHONY: lock iso iso-development iso-checksums try verify verify-fast verify-release verify-hibernate lint lint-in-dev fmt test verify-alongside provision-alongside fetch-alongside qualify help
 lock:
 	./scripts/in-dev-shell python3 -m tools.packages.inputs resolve . $(ARGS)
 iso:
@@ -17,8 +17,6 @@ verify-release:
 	./scripts/in-dev-shell python3 -m tools.verification.verify_release $(ARGS)
 verify-hibernate:
 	./scripts/in-dev-shell python3 -m tools.verification.verify_hibernate $(ARGS)
-build-test:
-	./scripts/in-dev-shell python3 -m unittest discover -s tests -p 'build_test.py'
 # One dev-shell entry per target; in-dev-shell passes through inside it.
 lint:
 	./scripts/in-dev-shell $(MAKE) --no-print-directory lint-in-dev
@@ -34,8 +32,9 @@ lint-in-dev:
 fmt:
 	./scripts/in-dev-shell ruff format . desktop/usr/bin/arch-niri-dux-keyring-recover
 	./scripts/in-dev-shell python3 -m tools.dev.lint_shell --format
+# -t . loads tests/__init__.py (root refusal, git scrub) before any test module.
 test: lint
-	./scripts/in-dev-shell python3 -m unittest discover -s tests -p '*test*.py'
+	./scripts/in-dev-shell python3 -m unittest discover -s tests -t . -p '*test*.py'
 verify-alongside:
 	./scripts/in-dev-shell python3 -m tools.verification.verify_alongside $(ARGS)
 provision-alongside:
