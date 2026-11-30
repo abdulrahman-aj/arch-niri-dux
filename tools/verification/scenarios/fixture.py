@@ -113,6 +113,7 @@ def run_fixture(args, parser):
         probe(vm, 'policy', 'check', timeout=180)
         probe(vm, 'desktop', 'niri-overrides', timeout=180)
         probe(vm, 'desktop', 'account-seeded', timeout=180)
+        probe(vm, 'desktop', 'bundled-themes', timeout=180)
         # Error gate on the final clean boot, before FAST-PASSED is written.
         # Deliberate-failure probes ran in earlier boots only.
         gate.collect(vm, directory)
@@ -133,6 +134,7 @@ def run_fixture(args, parser):
                         'presets',
                         'greetd login and unlocked keyring',
                         'systemd drop-ins',
+                        'bundled themes listed offline',
                     ],
                 },
                 indent=2,
