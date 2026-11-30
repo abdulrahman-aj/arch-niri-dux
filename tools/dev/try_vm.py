@@ -307,7 +307,7 @@ def describe_source(identity):
     text = commit[:7] + (f' ({branch})' if branch else '')
     if diff.strip() != CLEAN_DIFF:
         # The diff hash tells apart builds of one commit with different edits.
-        text += f' with uncommitted changes {diff.strip()[:7]}'
+        text += f' with uncommitted changes (diff {diff.strip()[:7]})'
     return text
 
 
