@@ -18,7 +18,7 @@ Enter the Nix dev shell with `nix develop`. Make targets enter it automatically.
 | Docs or CI config | `make lint` (~1 s) |
 | Scripts or tests | `make test` (~37 s) |
 | Desktop or package content | `make verify-fast` to a kept VM (~50 s) |
-| A probe or stage | kept VM, then one full `make verify` |
+| A probe or stage | kept VM (rerun one with `stage <name>`), then one full `make verify` |
 | Installer, archiso, or release | `make iso-development` (4–7 min) + `make verify` (~8.5 min, ~16.5 with `--slow`) |
 
 While iterating on installer screens, use `make installer-preview` (edit to screen in about a second) instead of
