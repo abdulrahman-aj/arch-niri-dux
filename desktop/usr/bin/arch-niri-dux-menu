@@ -10,13 +10,13 @@ ipc() { dms ipc call "$@" >/dev/null; }
 open_url() { setsid -f xdg-open "$1" >/dev/null 2>&1; }
 
 # A row is "Label|material-icon", plus "|on" for a toggle that is on. The
-# label is what dmenu prints back; an on row only displays a check mark.
+# label is what dmenu prints back; an on row is highlighted and checked.
 rows() {
     local row label glyph state
     for row; do
         IFS='|' read -r label glyph state <<<"${row}"
         if [[ ${state} == on ]]; then
-            printf '%s\0icon\x1fmaterial:%s\x1fdisplay\x1f%s  ✓\n' "${label}" "${glyph}" "${label}"
+            printf '%s\0icon\x1fmaterial:%s\x1factive\x1ftrue\x1fdisplay\x1f%s  ✓\n' "${label}" "${glyph}" "${label}"
         else
             printf '%s\0icon\x1fmaterial:%s\n' "${label}" "${glyph}"
         fi
@@ -25,16 +25,11 @@ rows() {
 
 # menu PROMPT ICON ROW... sets REPLY to the chosen label, or empty on Escape.
 menu() {
-    local prompt=$1 icon=$2 row active='' index=0
+    local prompt=$1 icon=$2
     shift 2
-    for row; do
-        [[ ${row} == *'|on' ]] && active+="${active:+,}${index}"
-        index=$((index + 1))
-    done
     # Only printf runs in rows; dmenu's status (Escape) is the one that matters.
     # shellcheck disable=SC2312
-    REPLY=$(rows "$@" | dms dmenu --no-custom --disable-history -p "${prompt}" --icon "${icon}" \
-        ${active:+--active "${active}"}) || REPLY=''
+    REPLY=$(rows "$@" | dms dmenu --no-custom --disable-history -p "${prompt}" --icon "${icon}") || REPLY=''
 }
 
 # Prints "on" when a Dux status query reports the feature enabled.
@@ -81,9 +76,10 @@ capture_menu() {
         'Screenshot region|screenshot_region' 'Screenshot window|select_window' \
         'Screenshot screen|fullscreen' 'Pick a color|colorize'
     case ${REPLY} in
-        'Screenshot region') dms screenshot ;;
-        'Screenshot window') dms screenshot window ;;
-        'Screenshot screen') dms screenshot full ;;
+        # exec: a region pick outlives the menu, and a second press kills menu shells.
+        'Screenshot region') exec dms screenshot ;;
+        'Screenshot window') exec dms screenshot window ;;
+        'Screenshot screen') exec dms screenshot full ;;
         'Pick a color') ipc color-picker toggle ;;
         *) main_menu ;;
     esac
@@ -138,11 +134,11 @@ setup_menu() {
 # A second press closes the open menu, as Omarchy's does. A new dmenu session
 # does not end an old client, so the old instance and its waiting `dms dmenu`
 # are ended here. Shells go first: a shell that saw its dmenu exit would open
-# the top level again. Every shell of an instance, subshells included, is
-# named after this script (15-character comm).
+# the top level again. Subshells share the instance's command line, which
+# (unlike the 15-character comm) cannot collide with arch-niri-dux-migrate.
 close_open_menu() {
     local pids pid kids targets=''
-    pids=$(pgrep -u "${UID}" -x arch-niri-dux-m) || return 1
+    pids=$(pgrep -u "${UID}" -f -x '/bin/bash /usr/bin/arch-niri-dux-menu') || return 1
     for pid in ${pids}; do
         [[ ${pid} == "$$" ]] || targets+=" ${pid}"
     done
@@ -154,6 +150,7 @@ close_open_menu() {
     # shellcheck disable=SC2086 # A list of PIDs, split on purpose.
     kill ${targets} 2>/dev/null
     ipc spotlight close
+    return 0
 }
 
 close_open_menu || main_menu

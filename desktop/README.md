@@ -28,12 +28,12 @@ package defaults, optional relative `dms/*.kdl` includes, package-owned
 `~/.config/niri/overrides.kdl`; skel seeds it with comments only.
 `dms/binds.kdl` starts empty; later bindings replace earlier ones, so disable
 a shortcut with `spawn "true"`. Package defaults add our own binds from
-`extra-binds.kdl` after the vendored Dux set, so user files still win.
+`extra-binds.kdl` after the vendored Dux set, so user files still win. Seeded
+layout and input files stay local, so Dux Settings keeps controlling them.
 
 Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
 Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
-settings pages; Escape steps back a level, and a second press closes it. Seeded layout and input files stay local, so
-Dux Settings keeps controlling them.
+settings pages; Escape steps back a level, and a second press closes it.
 
 ## Applications and session defaults
 
