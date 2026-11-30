@@ -48,7 +48,8 @@ def verify_menu_search(vm, passed):
     vm.chord('meta_l', 'spc')
     time.sleep(1)
     vm.type_graphical('disturb')
-    wait_for_screen(vm, '02-menu-search', 'do not disturb')
+    # Only the plugin draws "Desktop menu"; Settings has a Do not disturb row too.
+    wait_for_screen(vm, '02-menu-search', 'desktop menu')
     vm.chord('ret')
     probe(vm, 'desktop', 'menu-search-ran', timeout=60)
     passed('Launcher search finds the desktop menu Do not disturb row and Enter runs it')
