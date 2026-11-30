@@ -49,8 +49,10 @@ TIERS = (
 )
 TIER_NAMES = tuple(name for name, _, _ in TIERS)
 TIER_STEPS = {name: list(tier_steps) for name, _, tier_steps in TIERS}
-# Code the dual-boot runs execute. Tests, docs and fixture provisioning don't run
-# there; a provisioning change needs a real make provision-alongside.
+# Alongside-specific code the dual-boot runs execute. Shared install code
+# (scenarios/install.py, installer/install.py) is left out to keep these ~21 min
+# runs for storage changes. Tests, docs and fixture provisioning don't run there;
+# a provisioning change needs a real make provision-alongside.
 ALONGSIDE_PATTERNS = ('installer/storage.py', 'tools/fixtures/windows.py', 'tools/verification/*alongside*')
 ALONGSIDE_STEPS = ['alongside-linux', 'alongside-windows']
 # VM steps take an evidence directory and leave a marker file on success. A step
