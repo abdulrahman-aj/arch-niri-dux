@@ -94,7 +94,9 @@ def verify(vm, passed):
         open_picker(vm, 'remove')
         picker_ready(vm, 'packages-refuse-picker')
         vm.type_graphical('alacritty')
-        wait_text(vm, 'packages-refuse-preview', 'pacman will refuse', 'required by arch-niri-dux-baseline', 'name alacritty')
+        wait_text(
+            vm, 'packages-refuse-preview', 'pacman will refuse', 'required by arch-niri-dux-baseline', 'name alacritty'
+        )
         vm.chord('ret')
         sudo(vm, 'packages-refuse-password')
         close(vm, 'packages-refuse-done', 'refused')
