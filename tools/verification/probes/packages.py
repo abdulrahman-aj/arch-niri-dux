@@ -4,9 +4,11 @@ The VM is offline, so a local repository serves one sample package, and
 pacman.conf names only that repository while the stage runs.
 """
 
+import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from . import dispatch
 from .guest import record, run, user_command, wait_until, windows
 
@@ -32,7 +34,7 @@ def installed(name):
 
 
 def prepare():
-    shutil.rmtree(WORK, ignore_errors=True)
+    restore()
     build = WORK / 'build'
     build.mkdir(parents=True)
     (build / 'PKGBUILD').write_text(PKGBUILD)
@@ -65,19 +67,27 @@ def restore():
         run('pacman', '-R', '--noconfirm', SAMPLE)
     SYNC.unlink(missing_ok=True)
     shutil.rmtree(WORK, ignore_errors=True)
+    # Each run rebuilds the sample; a cached copy from an earlier run fails its checksum.
+    for cached in Path('/var/cache/pacman/pkg').glob(f'{SAMPLE}-*'):
+        cached.unlink()
 
 
 def open_menu():
     user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
-    wait_until(
-        'Desktop menu waiting in dms dmenu',
-        lambda: (
-            subprocess.run(
-                ['pgrep', '-u', 'tester', '-f', '^dms dmenu'], stdout=subprocess.DEVNULL, check=False
-            ).returncode
-            == 0
-        ),
-    )
+
+
+def menu_level(prompt):
+    """Wait for the menu level PROMPT, drawn by Dux's launcher with the keyboard."""
+
+    def shown():
+        level = subprocess.run(
+            ['pgrep', '-u', 'tester', '-f', f'^dms dmenu .* -p {prompt} '], stdout=subprocess.DEVNULL, check=False
+        )
+        layers = json.loads(user_command('niri', 'msg', '--json', 'layers', capture=True).stdout)
+        launcher = [layer for layer in layers if layer['namespace'] == 'dms:spotlight']
+        return level.returncode == 0 and launcher and launcher[0]['keyboard_interactivity'] == 'Exclusive'
+
+    wait_until(f'Desktop menu level {prompt}', shown)
 
 
 def picker_window():
@@ -135,6 +145,7 @@ if __name__ == '__main__':
             'prepare': prepare,
             'restore': restore,
             'open-menu': open_menu,
+            'menu-level': lambda: menu_level(sys.argv[2]),
             'picker-ready': picker_ready,
             'closed': closed,
             'installed': check_installed,

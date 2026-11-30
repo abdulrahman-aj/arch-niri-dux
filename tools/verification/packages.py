@@ -4,13 +4,14 @@ The host types into the real menu and terminal and reads guest screenshots
 with tesseract, so each step waits for what a user would see before answering it.
 """
 
+import re
 import subprocess
 import time
 from tools.verification.constants import PASSWORD
 from tools.verification.payload import probe
 
 SAMPLE = 'verify-picker-sample'
-DESCRIPTION = 'picker sample package'
+DESCRIPTION = 'picker sample'
 
 
 def wait_screen(vm, name, check, timeout=60):
@@ -34,13 +35,15 @@ def wait_text(vm, name, *phrases, timeout=60):
 
 
 def open_picker(vm, row):
+    # tesseract misreads Dux's dark launcher, so the guest reports each menu level.
     probe(vm, 'packages', 'open-menu')
-    wait_text(vm, f'packages-{row}-menu', 'learn', 'capture')
+    probe(vm, 'packages', 'menu-level', 'Go')
     vm.type_graphical(row)
     # The launcher filters as it reads keys; let it settle before Enter.
     time.sleep(1)
     vm.chord('ret')
-    wait_text(vm, f'packages-{row}-submenu', 'package')
+    probe(vm, 'packages', 'menu-level', row.capitalize())
+    probe(vm, 'guest', 'screenshot', f'packages-{row}-submenu.png')
     vm.chord('ret')
 
 
@@ -83,7 +86,7 @@ def verify(vm, passed):
         wait_text(vm, 'packages-remove-preview', 'removes', DESCRIPTION)
         vm.chord('ret')
         sudo(vm, 'packages-remove-password')
-        wait_text(vm, 'packages-remove-confirm', 'do you want to remove')
+        wait_text(vm, 'packages-remove-confirm', 'these packages')
         vm.chord('ret')
         close(vm, 'packages-remove-done', 'removed')
         passed('Remove › Package previewed and removed the package')
@@ -91,7 +94,7 @@ def verify(vm, passed):
         open_picker(vm, 'remove')
         picker_ready(vm, 'packages-refuse-picker')
         vm.type_graphical('alacritty')
-        wait_text(vm, 'packages-refuse-preview', 'pacman will refuse', 'removing alacritty', 'arch-niri-dux-baseline')
+        wait_text(vm, 'packages-refuse-preview', 'pacman will refuse', 'required by arch-niri-dux-baseline', 'name alacritty')
         vm.chord('ret')
         sudo(vm, 'packages-refuse-password')
         close(vm, 'packages-refuse-done', 'refused')
@@ -104,8 +107,9 @@ def verify(vm, passed):
         wait_text(vm, 'packages-integration-baseline', 'removes', 'arch-niri-dux-baseline')
         vm.chord('ctrl', 'u')
         exact(vm, 'arch-niri-dux')
-        # The preview empties once nothing matches.
-        wait_screen(vm, 'packages-integration-query', lambda text: 'removes' not in text)
+        # fzf's counter reads "0/N (0)" once the whole query is in and nothing
+        # matches; tesseract sometimes reads the slash as a 7.
+        wait_screen(vm, 'packages-integration-query', lambda text: re.search(r'(^|\s)0[/7]\d+ \(0\)', text))
         vm.chord('ret')
         probe(vm, 'packages', 'not-offered')
         passed('Remove › Package never offers the integration package')
