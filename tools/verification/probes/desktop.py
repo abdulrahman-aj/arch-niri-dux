@@ -198,6 +198,9 @@ def desktop():
         },
     )
     fonts()
+    # Before any window opens: later stages click fixed screen spots that
+    # depend on how earlier windows settled.
+    notification_keys()
     niri_overrides()
     desktop_menu()
     user_command('niri', 'validate')
@@ -353,7 +356,6 @@ def dux_components():
             'search_http_listener_absent': True,
         },
     )
-    notification_keys()
 
 
 def notification_keys():
