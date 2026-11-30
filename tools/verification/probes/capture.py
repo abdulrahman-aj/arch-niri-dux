@@ -76,11 +76,16 @@ def picker_open():
 
 
 def start(kind, region):
-    """Seed the picker's last region (whole screen, or its empty lower right) and start a capture."""
+    """Seed the picker's last region (whole screen, or a blank patch of the sample) and start a capture."""
     width, height = output_size()
-    x, y = (0, 0) if region == 'all' else (width // 2, height // 2)
+    if region == 'all':
+        box = {'x': 0, 'y': 0, 'width': width, 'height': height}
+    else:
+        # Inside the window, clear of its border and of notifications:
+        # tesseract reads a stray border stroke as a letter.
+        box = {'x': width // 2, 'y': height // 2, 'width': width // 4, 'height': height // 4}
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps({'last_region': {'x': x, 'y': y, 'width': width - x, 'height': height - y}}))
+    STATE.write_text(json.dumps({'last_region': box}))
     subprocess.run(['chown', '-R', 'tester:tester', str(STATE.parent)], check=True)
     STATUS.unlink(missing_ok=True)
     capture = 'arch-niri-dux-capture "$0"; echo $? >"$1"'
