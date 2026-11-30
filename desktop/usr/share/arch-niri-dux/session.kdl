@@ -10,6 +10,14 @@ window-rule {
     open-floating true
 }
 
+// Terminals the desktop menu opens for short tasks, such as the package pickers.
+window-rule {
+    match app-id=r#"^arch-niri-dux\.floating$"#
+    open-floating true
+    default-column-width { fixed 1000; }
+    default-window-height { fixed 700; }
+}
+
 switch-events {
     lid-close { spawn "/usr/lib/arch-niri-dux/lid-close"; }
     lid-open { spawn "niri" "msg" "action" "power-on-monitors"; }

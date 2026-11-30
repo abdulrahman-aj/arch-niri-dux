@@ -35,6 +35,18 @@ Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
 Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
 settings pages; Escape steps back a level, and a second press closes it.
 
+Install › Package and Remove › Package open `arch-niri-dux-pkg` in a floating
+Alacritty (the window rule in `session.kdl` matches its class; Alacritty's
+desktop entry gives `xdg-terminal-exec` no way to set one). It is an fzf
+picker with package details, as Omarchy's, over `pacman -Sl` or the
+explicitly installed packages. Install refreshes the lists when a fresh
+install has none and runs `pacman -Syu --needed`, so it never partially
+upgrades. Remove never lists `arch-niri-dux`, which sets up login; its preview
+shows what `pacman -Rs` would remove or that pacman refuses because the
+baseline needs the package. Both leave the final yes or no to pacman's own
+prompt. Omitted from Omarchy's: the curated catalog and AUR pickers (we ship
+no AUR helper).
+
 ## Applications and session defaults
 
 Fresh users get Papers (PDF), Loupe (images), Text Editor, Celluloid (video),

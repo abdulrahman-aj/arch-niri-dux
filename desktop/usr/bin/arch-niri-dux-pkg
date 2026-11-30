@@ -1,0 +1,71 @@
+#!/bin/bash
+# Pick packages to install or remove with fzf, after Omarchy's omarchy-pkg-install
+# and omarchy-pkg-remove. The desktop menu runs it in a floating terminal.
+# Usage: arch-niri-dux-pkg install | remove
+set -u
+
+# Prints the picked names, one per line; fails on Escape.
+pick() {
+    fzf --multi --prompt "$1> " --preview "$2" \
+        --preview-window 'down:65%:wrap' --preview-label-pos bottom \
+        --preview-label 'tab: select more, alt-p: hide details, alt-j/k: scroll' \
+        --bind 'alt-p:toggle-preview,alt-k:preview-up,alt-j:preview-down'
+}
+
+install_packages() {
+    local picked
+    # A fresh install has no sync databases yet: its packages came from the USB.
+    # An empty list is the signal; pacman's status adds nothing.
+    # shellcheck disable=SC2312
+    if [[ -z $(pacman -Slq 2>/dev/null) ]]; then
+        echo 'Fetching the package lists.'
+        sudo pacman -Sy || return
+    fi
+    # Our repository carries some packages Omarchy's also has; list each once.
+    # shellcheck disable=SC2312
+    picked=$(pacman -Slq | sort -u | pick Install 'pacman -Si {1}') || exit 0
+    # -u with -y: installing from fresher lists onto an older system is the
+    # partial upgrade Arch warns about. pacman shows the whole transaction first.
+    # shellcheck disable=SC2086 # One package name per line, split on purpose.
+    sudo pacman -Syu --needed -- ${picked}
+}
+
+remove_packages() {
+    local picked
+    # The integration package sets up login and the session, so it is never
+    # offered. Packages the baseline needs are listed, and pacman refuses
+    # them by name; the preview shows that before anything is picked.
+    # shellcheck disable=SC2312
+    picked=$(pacman -Qqe | grep -vx arch-niri-dux | pick Remove "$0 removes {1}") || exit 0
+    # -s takes the dependencies nothing else needs; without -n, edited
+    # configuration survives as .pacsave. pacman lists what goes and asks first.
+    # shellcheck disable=SC2086 # One package name per line, split on purpose.
+    sudo pacman -Rs -- ${picked}
+}
+
+# The remove preview: what removing one package takes with it, or why pacman refuses.
+removes() {
+    local plan
+    plan=$(pacman -Rsp --print-format '%n' "$1" 2>&1)
+    if [[ ${plan} == error:* ]]; then
+        printf 'Pacman will refuse:\n%s\n\n' "${plan#*$'\n'}"
+    else
+        printf 'Removes:\n%s\n\n' "${plan}"
+    fi
+    pacman -Qi "$1"
+}
+
+case ${1:-} in
+    install | remove)
+        "$1_packages"
+        status=$?
+        echo
+        if ((status == 0)); then echo 'Done.'; else echo "Failed (pacman exit ${status})."; fi
+        read -rsn1 -p 'Press any key to close.'
+        ;;
+    removes) removes "$2" ;;
+    *)
+        echo 'Usage: arch-niri-dux-pkg install | remove' >&2
+        exit 2
+        ;;
+esac
