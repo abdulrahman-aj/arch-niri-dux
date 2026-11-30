@@ -29,7 +29,9 @@ TIERS = (
         ('scripts/', 'tests/', 'tools/dev/', 'Makefile', 'flake.*', '*.toml'),
         ['lint', 'test'],
     ),
-    ('desktop', ('desktop/', 'packages/'), ['lint', 'test', 'verify-fast']),
+    # verify-fast runs fixture discovery and the workspace guards for real; an ISO build adds nothing there,
+    # and nothing beyond unit tests exercises GC.
+    ('desktop', ('desktop/', 'packages/', 'tools/workspace/'), ['lint', 'test', 'verify-fast']),
     ('probe', ('tools/verification/', 'tools/vm/'), ['lint', 'test', 'verify']),
     (
         'installer',
@@ -40,7 +42,6 @@ TIERS = (
             'tools/release/',
             'tools/fixtures/',
             'tools/packages/',
-            'tools/workspace/',
             'keys/',
             'packages/RELEASING.md',
         ),

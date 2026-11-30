@@ -21,6 +21,7 @@ class TierSelectionTests(unittest.TestCase):
             (['Makefile'], 'scripts', ['lint', 'test']),
             (['desktop/usr/share/x'], 'desktop', ['lint', 'test', 'verify-fast']),
             (['packages/archive-date'], 'desktop', ['lint', 'test', 'verify-fast']),
+            (['tools/workspace/gc.py'], 'desktop', ['lint', 'test', 'verify-fast']),
             (['tools/verification/stages.py'], 'probe', ['lint', 'test', 'verify']),
             (['tools/vm/control.py'], 'probe', ['lint', 'test', 'verify']),
             (['archiso/profiledef'], 'installer', ['lint', 'test', 'iso-development', 'verify']),
