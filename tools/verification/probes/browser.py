@@ -154,8 +154,8 @@ def capture_picker():
 def quiet_notifications():
     # Popups stack in the top-right corner, including Niri's own "Screenshot
     # captured" after every probe screenshot, and can cover Chromium's share
-    # dialog when its window sits there. Do Not Disturb lapses on its own if
-    # the step fails before restoring it.
+    # dialog when its window sits there. Do Not Disturb lapses on its own;
+    # no later stage checks notifications.
     user_command('dms', 'ipc', 'call', 'notifications', 'enableDoNotDisturbFor', '10')
     user_command('dms', 'ipc', 'call', 'notifications', 'dismissAllPopups')
 
@@ -199,6 +199,5 @@ if __name__ == '__main__':
             'capture-picker': capture_picker,
             'capture-confirmable': capture_confirmable,
             'quiet-notifications': quiet_notifications,
-            'restore-notifications': lambda: user_command('dms', 'ipc', 'call', 'notifications', 'disableDoNotDisturb'),
         },
     )

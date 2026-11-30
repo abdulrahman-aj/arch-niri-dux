@@ -37,5 +37,4 @@ def verify(vm, passed):
     probe(vm, 'browser', 'capture-confirmable')
     vm.chord('ret')
     probe(vm, 'browser', 'capture', timeout=90)
-    probe(vm, 'browser', 'restore-notifications')
     passed('Chromium screen sharing produced nonblank captured desktop content')
