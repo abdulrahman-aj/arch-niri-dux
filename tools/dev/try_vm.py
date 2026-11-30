@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Guided persistent test-drive VMs for humans (`make try`).
 
-Disks persist under ~/.local/share/arch-niri-dux/try/<name>/; every open
-attaches the VM's stored install source (release or checkout ISO), when one
-exists, with the disk first in boot order."""
+Disks persist under ~/.local/share/arch-niri-dux/try/<name>/; opening a VM
+whose disk is still blank attaches its stored install source (release or
+checkout ISO) behind the disk in boot order."""
 
 import argparse
 import hashlib
@@ -306,7 +306,8 @@ def describe_source(identity):
     branch = branch_of(commit)
     text = commit[:7] + (f' ({branch})' if branch else '')
     if diff.strip() != CLEAN_DIFF:
-        text += ' with uncommitted changes'
+        # The diff hash tells apart builds of one commit with different edits.
+        text += f' with uncommitted changes {diff.strip()[:7]}'
     return text
 
 
@@ -622,14 +623,14 @@ def ensure_iso(kind, blank):
     """The ISO to attach, or None; builds a missing or stale one only for a blank disk.
 
     A blank disk installs from the ISO, so building defaults to yes: installing
-    old code would defeat the test. An installed disk boots first and never
-    reads the ISO, so it boots without asking. It gets only a current ISO: a
-    disk left unbootable by an unfinished install falls through to the ISO,
-    and a stale one would install old code unannounced."""
+    old code would defeat the test. An installed disk boots alone, without
+    asking: attached, the ISO would be the firmware's fallback for a disk an
+    unfinished install left unbootable, so it could install code nobody chose.
+    Only blank disks install, so what a VM was installed from stays knowable."""
+    if not blank:
+        return None
     iso = iso_for_kind(kind)
     stale = iso is not None and kind == DEVELOPMENT and checkout_changed_since(iso)
-    if not blank:
-        return None if iso is None or stale else iso.resolve()
     if iso is None:
         reason = f'No {kind} installer ISO in out/ yet.'
     elif stale:
@@ -731,10 +732,7 @@ def open_vm(name, base=None):
         print(f"Booting '{name}' to install from {describe_iso(iso)}.")
     else:
         print(f"Booting '{name}' from its installed disk.")
-        if iso is None:
-            print(
-                'No current installer is attached. If the VM does not boot (for example, an unfinished install), delete it and create it again.'
-            )
+        print('If it does not boot (for example, an unfinished install), delete it and create it again.')
     log_path = directory / 'qemu.log'
     start = time.monotonic()
 

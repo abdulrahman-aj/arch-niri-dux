@@ -397,6 +397,9 @@ class TryVmTests(unittest.TestCase):
                 self.assertIn(head[:7], dirty)
                 self.assertNotEqual(clean, dirty)
                 self.assertIn('uncommitted', dirty)
+                # Two dirty builds of one commit read differently.
+                (Path(temp) / 'tracked').write_text('dirtier')
+                self.assertNotEqual(dirty, try_vm.describe_source(try_vm.source_identity(temp)))
                 # A prebuilt ISO's commit may be missing here; it still describes.
                 unknown = try_vm.describe_source('f' * 40 + '\n' + try_vm.CLEAN_DIFF)
                 self.assertIn('fffffff', unknown)
@@ -488,22 +491,20 @@ class TryVmTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             _, _, stale = self.stage_repo_and_stale_iso(temp)
             self.make_vm(Path(temp) / 'state', Path(temp) / 'ovmf', installed=True)
-            # A sentinel reply proves nothing asked. A stale ISO is not attached:
-            # an unbootable, half-installed disk would fall through to it.
-            args, leftover = self.open_demo(temp, [(1, '')])
-            self.assertEqual(leftover.strip(), '1:')
-            self.assertFalse(any('install-media' in arg for arg in args))
-            self.assertTrue(any('disk.qcow2' in arg for arg in args))
-            # A current ISO stays attached as the fallback.
-            stale.with_suffix('.iso.source').write_text(try_vm.source_identity(Path(temp) / 'root'))
-            args, leftover = self.open_demo(temp, [(1, '')])
-            self.assertEqual(leftover.strip(), '1:')
-            self.assertTrue(any(str(stale) in arg for arg in args))
+            # A sentinel reply proves nothing asked. No ISO is attached, stale or
+            # current: an unbootable, half-installed disk would fall through to it.
+            for source in ('', try_vm.source_identity(Path(temp) / 'root')):
+                if source:
+                    stale.with_suffix('.iso.source').write_text(source)
+                args, leftover = self.open_demo(temp, [(1, '')])
+                self.assertEqual(leftover.strip(), '1:')
+                self.assertFalse(any('install-media' in arg for arg in args))
+                self.assertTrue(any('disk.qcow2' in arg for arg in args))
             # With no ISO at all, the installed disk still boots.
             stale.unlink()
             args, leftover = self.open_demo(temp, [(1, '')])
             self.assertEqual(leftover.strip(), '1:')
-            self.assertFalse(any('install-media' in arg for arg in args))
+            self.assertTrue(any('disk.qcow2' in arg for arg in args))
 
     def test_choices_roundtrip_and_defaults(self):
         with tempfile.TemporaryDirectory() as temp:
