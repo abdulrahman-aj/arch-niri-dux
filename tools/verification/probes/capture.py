@@ -18,6 +18,8 @@ APP_ID = 'verify-capture'
 STATUS = Path('/tmp/verify-capture.status')
 SENTINEL = 'verify-capture-clipboard-sentinel'
 STATE = Path('/home/tester/.cache/dms/screenshot-state.json')
+NOTIFY_LOG = Path('/tmp/verify-capture-notify.log')
+NOTIFY_MATCH = "interface='org.freedesktop.Notifications',member='Notify'"
 
 
 def output_size():
@@ -66,6 +68,7 @@ def show(kind):
 
 def close():
     # Also a picker a failed step left open: it holds the keyboard.
+    stop_monitor()
     pattern = f'^alacritty --class {APP_ID}|^loupe /tmp/verify-capture|arch-niri-dux-capture|^dms screenshot region'
     subprocess.run(['pkill', '-u', 'tester', '-f', pattern], check=False)
 
@@ -95,17 +98,31 @@ def start(kind, region):
     screenshot(f'capture-{kind}-{region}-region.png')
     # After the screenshot: Niri copies screenshots to the clipboard too.
     user_command('wl-copy', SENTINEL)
+    # Notifications are read off the bus: popups come and go, and each probe
+    # screenshot raises one of Niri's own.
+    stop_monitor()
+    NOTIFY_LOG.unlink(missing_ok=True)
+    user_command('sh', '-c', 'dbus-monitor "$1" >"$0" 2>&1 &', str(NOTIFY_LOG), NOTIFY_MATCH)
+    wait_until('Notification monitor listening', lambda: NOTIFY_LOG.is_file() and NOTIFY_LOG.stat().st_size > 0)
 
 
-def finished(kind, expected):
+def stop_monitor():
+    subprocess.run(
+        ['pkill', '-u', 'tester', '-f', '^dbus-monitor interface=.org.freedesktop.Notifications'], check=False
+    )
+
+
+def finished(kind, expected, summary):
     status = int(wait_until('Capture finished', lambda: STATUS.is_file() and STATUS.read_text().strip(), timeout=60))
+    wait_until(f'Notification {summary!r}', lambda: f'string "{summary}"' in NOTIFY_LOG.read_text(), timeout=10)
+    stop_monitor()
     clipboard = user_command('wl-paste', '--no-newline', capture=True).stdout
     found = (TEXT if kind == 'text' else QR) in ' '.join(clipboard.split())
     if expected == 'found':
         assert status == 0 and found, (status, clipboard)
     else:
         assert status == 1 and clipboard == SENTINEL, (status, clipboard)
-    record(f'capture-{kind}-{expected}', {'status': status, 'clipboard': clipboard})
+    record(f'capture-{kind}-{expected}', {'status': status, 'clipboard': clipboard, 'notification': summary})
 
 
 if __name__ == '__main__':
@@ -115,6 +132,6 @@ if __name__ == '__main__':
             'show': lambda: show(sys.argv[2]),
             'close': close,
             'start': lambda: start(sys.argv[2], sys.argv[3]),
-            'finished': lambda: finished(sys.argv[2], sys.argv[3]),
+            'finished': lambda: finished(*sys.argv[2:5]),
         },
     )
