@@ -13,6 +13,7 @@ def verify(vm, passed):
     probe(vm, 'browser', 'file-chooser-cancelled', timeout=90)
     passed('Chromium open-file request uses Dux Files and responds to cancellation')
     probe(vm, 'browser', 'focus-browser')
+    probe(vm, 'browser', 'quiet-notifications')
     vm.chord('c')
     time.sleep(1)
     # Chromium first asks for the source type, then GNOME selects the
@@ -26,8 +27,15 @@ def verify(vm, passed):
     else:
         raise TimeoutError('Chromium did not display its Entire screen source choice.')
     probe(vm, 'browser', 'capture-picker', timeout=90)
+    # GNOME's dialog opens centered on the output wherever Chromium sits; its
+    # Share button ignores Enter, so click it.
     vm.click(0.725, 0.245)
-    time.sleep(1)
-    vm.click(0.935, 0.8)
+    # Chromium's dialog moves with its window, and Niri reports no screen
+    # position for tiled windows. Share is that dialog's default button, so
+    # Enter confirms it once the probe sees Chromium focused and holding the
+    # screen; earlier, Enter reaches the portal or a disabled Share.
+    probe(vm, 'browser', 'capture-confirmable')
+    vm.chord('ret')
     probe(vm, 'browser', 'capture', timeout=90)
+    probe(vm, 'browser', 'restore-notifications')
     passed('Chromium screen sharing produced nonblank captured desktop content')

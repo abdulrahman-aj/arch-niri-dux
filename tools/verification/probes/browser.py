@@ -6,7 +6,7 @@ import re
 import urllib.error
 import urllib.request
 from . import dispatch
-from .guest import record, wait_until, focus_window, windows, screenshot
+from .guest import record, wait_until, focus_window, windows, screenshot, user_command
 
 
 def browser_state():
@@ -151,6 +151,42 @@ def capture_picker():
     screenshot('02-screen-share-picker.png')
 
 
+def quiet_notifications():
+    # Popups stack in the top-right corner, including Niri's own "Screenshot
+    # captured" after every probe screenshot, and can cover Chromium's share
+    # dialog when its window sits there. Do Not Disturb lapses on its own if
+    # the step fails before restoring it.
+    user_command('dms', 'ipc', 'call', 'notifications', 'enableDoNotDisturbFor', '10')
+    user_command('dms', 'ipc', 'call', 'notifications', 'dismissAllPopups')
+
+
+def capture_confirmable():
+    def ready():
+        # Enter must reach Chromium, not the closing portal dialog.
+        if not any(
+            window.get('is_focused') and window.get('app_id', '').lower().startswith('chromium') for window in windows()
+        ):
+            return False
+        # Chromium previews the screen the portal granted through PipeWire;
+        # an active link from Niri's screencast output to Chromium's input
+        # means its dialog holds that source and Share is enabled.
+        nodes, links = {}, []
+        for obj in json.loads(user_command('pw-dump', capture=True).stdout):
+            info = obj.get('info') or {}
+            if obj.get('type') == 'PipeWire:Interface:Node':
+                props = info.get('props') or {}
+                nodes[obj['id']] = (props.get('node.name'), props.get('media.class'))
+            elif obj.get('type') == 'PipeWire:Interface:Link' and info.get('state') == 'active':
+                links.append((info.get('output-node-id'), info.get('input-node-id')))
+        return any(
+            nodes.get(source) == ('niri', 'Stream/Output/Video')
+            and nodes.get(sink) == ('chromium', 'Stream/Input/Video')
+            for source, sink in links
+        )
+
+    wait_until('Chromium share dialog holding the portal screen', ready)
+
+
 if __name__ == '__main__':
     dispatch(
         'browser',
@@ -161,5 +197,8 @@ if __name__ == '__main__':
             'capture': capture,
             'capture-source': lambda: screenshot('02-chromium-share-source.png'),
             'capture-picker': capture_picker,
+            'capture-confirmable': capture_confirmable,
+            'quiet-notifications': quiet_notifications,
+            'restore-notifications': lambda: user_command('dms', 'ipc', 'call', 'notifications', 'disableDoNotDisturb'),
         },
     )
