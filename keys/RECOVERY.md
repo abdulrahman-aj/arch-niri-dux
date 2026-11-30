@@ -139,13 +139,13 @@ new release tags. Do not re-sign suspect ISO bytes or replace previously
 distributed checksum files. Release assets and tags remain immutable; distribute
 the new checksum and signature beside the replacement ISO. Deliver the current
 public certificate and its new SHA-256 pin through the authenticated maintainer
-channel, and update the README verification block.
+channel, and update the verification block in [INSTALL.md](../INSTALL.md#2-check-the-download).
 Do the same pin update after routine certificate changes, including new subkey
 bindings, expiry updates and revocations. Keep the primary fingerprint unchanged
 unless performing a separate trust replacement.
 
-The README pins the complete certificate because `gpgv` trusts every key supplied
-in its keyring. It does not enforce key expiry or revocation. A copied old README
+INSTALL.md pins the complete certificate because `gpgv` trusts every key supplied
+in its keyring. It does not enforce key expiry or revocation. A copied old INSTALL.md
 and certificate cannot learn about a later incident. Friends must obtain current
 trusted instructions, confirm their intended release, and obey recovery advisories.
 An attacker controlling only the ISO transport cannot substitute bytes that pass

@@ -1,0 +1,57 @@
+name: Bug report
+description: Something doesn't work during installation or on an installed system.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: arch-niri-dux version
+      description: >-
+        On an installed system, the output of `pacman -Q arch-niri-dux`.
+        If installation failed, the ISO file name.
+      placeholder: arch-niri-dux 0.3.2-1
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Install mode
+      options:
+        - Erase disk
+        - Alongside another system
+        - Not installed yet (the installer failed)
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: >-
+        Computer model, CPU and graphics card. Paste the output of `lspci -nn`.
+        If you picked a graphics driver in the installer, say which.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, step by step, and what you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: >-
+        If installation failed: the end of `/var/log/arch-niri-install.log` on the live system
+        (press Alt+F2 for a root shell).
+        On an installed system: `journalctl -b -p warning --no-pager`, or `journalctl -b -1 -p warning --no-pager`
+        for the previous boot. Remove anything private before pasting.
+      render: text
