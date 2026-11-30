@@ -69,7 +69,8 @@ def verify_emoji(vm, passed):
     vm.type_graphical('grinning')
     vm.chord('spc')
     vm.type_graphical('face')
-    wait_for_screen(vm, '02-emoji-search', 'grinning face')
+    # The query itself reads "grinning face"; only result rows read further.
+    wait_for_screen(vm, '02-emoji-search', 'grinning face with')
     vm.chord('ret')
     probe(vm, 'desktop', 'emoji-copied', timeout=60)
     passed('Mod+Ctrl+E emoji search copies the picked emoji to the clipboard')

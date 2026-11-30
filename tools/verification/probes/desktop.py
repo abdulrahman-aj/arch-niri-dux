@@ -162,7 +162,7 @@ def menu_search_ran():
 
 
 def clipboard():
-    return user_command('wl-paste', '--no-newline', capture=True).stdout
+    return user_command('wl-paste', '--no-newline', '--type', 'text/plain', capture=True).stdout
 
 
 def emoji_start():
