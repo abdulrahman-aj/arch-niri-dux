@@ -59,8 +59,8 @@ class TierSelectionTests(unittest.TestCase):
         for files in (
             ['installer/storage.py'],
             ['tools/verification/scenarios/alongside.py'],
-            ['tests/test_alongside.py'],
-            ['tools/fixtures/provision.py'],
+            ['tools/verification/verify_alongside.py'],
+            ['tools/fixtures/windows.py'],
         ):
             with self.subTest(files=files):
                 picked, reason, planned = qualify.decide(files)
@@ -69,7 +69,11 @@ class TierSelectionTests(unittest.TestCase):
                 self.assertIn('alongside', reason)
         picked, _, planned = qualify.decide(['installer/install.py'])
         self.assertNotIn('alongside-linux', planned)
-        self.assertFalse(qualify.needs_alongside(['README.md', 'tools/dev/try_vm.py']))
+        # Nothing here runs in the dual-boot VMs, so none of it costs an ISO build.
+        for files in (['tests/test_alongside.py', 'ALONGSIDE.md'], ['tools/fixtures/provision.py']):
+            with self.subTest(files=files):
+                picked, _, planned = qualify.decide(files)
+                self.assertEqual((picked, planned), ('scripts', ['lint', 'test']))
 
 
 class CommandTests(unittest.TestCase):
