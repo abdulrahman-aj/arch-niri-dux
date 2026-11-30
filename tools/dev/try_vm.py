@@ -68,9 +68,15 @@ def _run_gum(args, **kwargs):
         raise GumMissingError(GUM_MISSING)
 
 
-def gum_choose(header, options):
-    """Return the picked option, or None when the user backs out (Esc/Ctrl-C)."""
-    completed = _run_gum(['choose', '--header', header, *options], stdout=subprocess.PIPE, text=True)
+def gum_choose(header, options, labels=None):
+    """Return the picked option, or None when the user backs out (Esc/Ctrl-C).
+    labels maps an option to the text shown for it."""
+    args = ['choose', '--header', header]
+    if labels:
+        # gum then needs label<TAB>value for every option; names and branches hold no tabs.
+        args += ['--label-delimiter', '\t']
+        options = [f'{labels.get(option, option)}\t{option}' for option in options]
+    completed = _run_gum([*args, *options], stdout=subprocess.PIPE, text=True)
     if completed.returncode != 0:
         return None
     return completed.stdout.strip()
@@ -311,13 +317,30 @@ def describe_source(identity):
     return text
 
 
-def describe_iso(iso):
-    """The ISO's file name plus its source commit when it carries one (checkout ISOs do)."""
+def iso_origin(iso):
+    """The source commit of a checkout ISO, or '' for a release ISO (it has no .iso.source)."""
     try:
-        identity = iso.with_suffix('.iso.source').read_text()
+        return describe_source(iso.with_suffix('.iso.source').read_text())
     except OSError:
-        return iso.name
-    return f'{iso.name}, built from {describe_source(identity)}'
+        return ''
+
+
+def describe_iso(iso):
+    origin = iso_origin(iso)
+    return f'{iso.name}, built from {origin}' if origin else iso.name
+
+
+def installed_from(directory):
+    """What the VM was installed from, or '' for one installed before make try recorded it."""
+    try:
+        return (directory / 'installed-from').read_text().strip()
+    except OSError:
+        return ''
+
+
+def vm_label(directory):
+    origin = installed_from(directory)
+    return f'{directory.name}  · {origin}' if origin else directory.name
 
 
 def gib(size):
@@ -731,7 +754,8 @@ def open_vm(name, base=None):
     if blank:
         print(f"Booting '{name}' to install from {describe_iso(iso)}.")
     else:
-        print(f"Booting '{name}' from its installed disk.")
+        origin = installed_from(directory)
+        print(f"Booting '{name}' from its installed disk" + (f', installed from {origin}.' if origin else '.'))
         print('If it does not boot (for example, an unfinished install), delete it and create it again.')
     log_path = directory / 'qemu.log'
     start = time.monotonic()
@@ -753,6 +777,10 @@ def open_vm(name, base=None):
         except KeyboardInterrupt:
             status = 0
     print(f'{name} ran for {clock(time.monotonic() - start)}; its disk now holds {gib(disk.stat().st_blocks * 512)}.')
+    # Only a boot that turned a blank disk into an installed one knows which
+    # ISO the system came from; later boots never read the ISO.
+    if blank and iso is not None and not disk_is_blank(disk):
+        (directory / 'installed-from').write_text((iso_origin(iso) or iso.name) + '\n')
     if status != 0:
         tail = log_path.read_text(errors='replace').splitlines()[-10:]
         raise SystemExit('\n'.join([f'QEMU exited with status {status}:', *tail, f'Full log: {log_path}']))
@@ -798,19 +826,21 @@ def interactive(base=None):
         print()
         return
     while True:
-        names = [path.name for path in list_vms(base)]
+        vms = list_vms(base)
+        names = [path.name for path in vms]
+        labels = {path.name: vm_label(path) for path in vms}
         options = [*names, NEW_LABEL]
         if names:
             options.append(DELETE_LABEL)
         header = 'Your test-drive VMs (Esc quits):' if names else 'No try VMs yet (Esc quits):'
         try:
-            choice = gum_choose(header, options)
+            choice = gum_choose(header, options, labels)
             if choice is None:
                 return
             if choice == NEW_LABEL:
                 create_flow(base)
             elif choice == DELETE_LABEL and names:
-                target = gum_choose('Delete which VM? (Esc keeps all)', names)
+                target = gum_choose('Delete which VM? (Esc keeps all)', names, labels)
                 if target is not None:
                     delete_vm(target, base)
             elif choice in names:

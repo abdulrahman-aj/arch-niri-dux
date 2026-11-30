@@ -15,6 +15,24 @@ GUM_SCRIPT = """#!/bin/sh
 # choose/input/confirm pop one "<exit>:<text>" line from $GUM_REPLIES.
 # An "enter:" reply presses Enter at a confirm, taking its default.
 if [ "$1" = "style" ]; then exit 0; fi
+# Like gum 0.17, choose with --label-delimiter refuses an option without it.
+if [ "$1" = "choose" ]; then
+    delimiter=""
+    previous=""
+    for arg in "$@"; do
+        if [ "$previous" = "--label-delimiter" ]; then delimiter="$arg"; fi
+        previous="$arg"
+    done
+    shift
+    while [ -n "$delimiter" ] && [ $# -gt 0 ]; do
+        case "$1" in
+            --header | --label-delimiter) shift 2; continue ;;
+            *"$delimiter"*) ;;
+            *) echo "invalid option format: \"$1\"" >&2; exit 1 ;;
+        esac
+        shift
+    done
+fi
 replies="$GUM_REPLIES"
 line=$(head -n 1 "$replies")
 tail -n +2 "$replies" > "$replies.tmp" && mv "$replies.tmp" "$replies"
@@ -44,8 +62,10 @@ exit 0
 """
 
 QEMU_SYSTEM_SCRIPT = """#!/bin/sh
-# Fake QEMU: record one argument per line in $QEMU_ARGS when set.
+# Fake QEMU: record one argument per line in $QEMU_ARGS when set, and
+# "install" by writing $QEMU_INSTALL_BYTES to the disk at $QEMU_INSTALL.
 if [ -n "$QEMU_ARGS" ]; then printf '%s\\n' "$@" > "$QEMU_ARGS"; fi
+if [ -n "$QEMU_INSTALL" ]; then head -c "$QEMU_INSTALL_BYTES" /dev/urandom > "$QEMU_INSTALL"; fi
 exit 0
 """
 
@@ -505,6 +525,40 @@ class TryVmTests(unittest.TestCase):
             args, leftover = self.open_demo(temp, [(1, '')])
             self.assertEqual(leftover.strip(), '1:')
             self.assertTrue(any('disk.qcow2' in arg for arg in args))
+
+    def test_vm_remembers_the_iso_it_was_installed_from(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root, _, stale = self.stage_repo_and_stale_iso(temp)
+            directory = self.make_vm(Path(temp) / 'state', Path(temp) / 'ovmf', installed=False)
+            stale.with_suffix('.iso.source').write_text(try_vm.source_identity(root))
+            head = subprocess.check_output(['git', '-C', str(root), 'rev-parse', '--short=7', 'HEAD'], text=True)
+            # A boot that leaves the disk blank installed nothing, so records nothing.
+            self.open_demo(temp, [])
+            self.assertEqual(try_vm.installed_from(directory), '')
+            install = {
+                'QEMU_INSTALL': str(directory / 'disk.qcow2'),
+                'QEMU_INSTALL_BYTES': str(try_vm.BLANK_DISK_BYTES),
+            }
+            self.open_demo(temp, [], install)
+            label = try_vm.vm_label(directory)
+            self.assertIn(head.strip(), label)
+            self.assertIn('main', label)
+            # Later boots never read the ISO, so a newer one does not change the record.
+            (root / 'tracked').write_text('newer')
+            subprocess.check_call(['git', '-C', str(root), 'commit', '-q', '-am', 'newer'])
+            stale.with_suffix('.iso.source').write_text(try_vm.source_identity(root))
+            self.open_demo(temp, [(1, '')])
+            self.assertEqual(try_vm.vm_label(directory), label)
+            # Both pickers show the labelled VM and still return its name.
+            bindir, replies = make_bin(Path(temp) / 'menu', [(0, 'Delete a VM'), (0, 'demo'), (0, ''), (1, '')])
+            with (
+                patch.dict(os.environ, gum_env(bindir, replies)),
+                patch('sys.stdin.isatty', return_value=True),
+                patch('sys.stdout.isatty', return_value=True),
+            ):
+                try_vm.interactive(base=Path(temp) / 'state')
+            self.assertFalse(directory.exists())
+            self.assertEqual(replies.read_text(), '')
 
     def test_choices_roundtrip_and_defaults(self):
         with tempfile.TemporaryDirectory() as temp:
