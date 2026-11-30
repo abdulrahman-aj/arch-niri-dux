@@ -3,21 +3,17 @@
 This guide takes you from download to desktop. Check the [requirements](README.md#requirements) first. Back up
 anything you care about: choosing Erase in the installer deletes everything on the selected disk.
 
-<!-- TODO(maintainer): at the next release, bump the version, file names and key link below and drop this note. -->
-This guide describes the installer in the next release, which isn't published yet. Release 0.3.2, the latest
-published one, has an older installer whose screens differ from steps 5 to 7.
-
 ## 1. Download
 
 <!-- TODO(maintainer): replace with the ISO download link once hosting is decided. -->
 **Download link: not published yet.** Download these three files from the release page and keep them in one folder:
 
-- `arch-niri-dux-0.3.2-x86_64.iso`, the installer
+- `arch-niri-dux-0.3.3-x86_64.iso`, the installer
 - `SHA256SUMS`, the file's checksum
 - `SHA256SUMS.sig`, the project's signature over that checksum
 
 Then download the project's public key from this repository, not from the download page:
-[`integration-signing.gpg`](https://raw.githubusercontent.com/abdulrahman-aj/arch-niri-dux/v0.3.2-1/keys/integration-signing.gpg).
+[`integration-signing.gpg`](https://raw.githubusercontent.com/abdulrahman-aj/arch-niri-dux/v0.3.3-1/keys/integration-signing.gpg).
 Save it as `integration-signing.gpg` in the same folder. A key that comes from the same place as the ISO proves
 nothing, because whoever could change the ISO could change that key too.
 
@@ -34,7 +30,7 @@ sha256sum --check --strict SHA256SUMS
 ```
 
 Continue only if all three succeed. The output should include `integration-signing.gpg: OK`, a good signature
-from `gpgv`, and `arch-niri-dux-0.3.2-x86_64.iso: OK`.
+from `gpgv`, and `arch-niri-dux-0.3.3-x86_64.iso: OK`.
 
 The first command checks that the key you downloaded is exactly the key named here. The second checks that the
 project signed `SHA256SUMS`. The third checks your ISO against it.
@@ -48,7 +44,7 @@ the new one.
 Writing the ISO erases the USB stick. Use a stick of at least 8 GB.
 
 - On Linux, GNOME Disks can do it: select the stick, open the menu, choose Restore Disk Image and pick the ISO. Or
-  run `sudo dd if=arch-niri-dux-0.3.2-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync`, with `/dev/sdX`
+  run `sudo dd if=arch-niri-dux-0.3.3-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync`, with `/dev/sdX`
   replaced by the stick. `lsblk` lists your disks. Picking the wrong one erases it.
 - On Windows, use [Rufus](https://rufus.ie). When it asks, choose DD image mode.
 - On macOS or Windows, [balenaEtcher](https://etcher.balena.io) also works.
@@ -121,8 +117,7 @@ Next, read [first steps](README.md#first-steps) for the keyboard shortcuts.
 
 ## NVIDIA graphics
 
-NVIDIA support is experimental and untested on real hardware. Release 0.3.2 has no driver choice and always
-installs the open-source Nouveau driver.
+NVIDIA support is experimental and untested on real hardware.
 
 When the installer finds an NVIDIA card, it offers NVIDIA's driver (the default) or Nouveau:
 
