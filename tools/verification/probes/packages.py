@@ -52,12 +52,17 @@ def prepare():
 
 
 def restore():
-    # A failed step can leave the menu or a picker open.
-    subprocess.run(['pkill', '-u', 'tester', '-f', f'^dms dmenu|--class {APP_ID}'], check=False)
-    if installed(SAMPLE):
-        run('pacman', '-R', '--noconfirm', SAMPLE)
+    # A failed step can leave the menu or a picker open. Menu shells go
+    # before their dmenu clients, or they reopen the top level.
+    subprocess.run(['pkill', '-u', 'tester', '-f', '^/bin/bash /usr/bin/arch-niri-dux-menu'], check=False)
+    subprocess.run(['pkill', '-u', 'tester', '-f', f'^dms dmenu|^alacritty --class {APP_ID}'], check=False)
+    wait_until('Picker processes gone', lambda: subprocess.run(['pgrep', '-x', 'pacman'], check=False).returncode)
+    # A killed pacman leaves its lock behind.
+    Path('/var/lib/pacman/db.lck').unlink(missing_ok=True)
     if BACKUP.exists():
         shutil.move(BACKUP, CONFIG)
+    if installed(SAMPLE):
+        run('pacman', '-R', '--noconfirm', SAMPLE)
     SYNC.unlink(missing_ok=True)
     shutil.rmtree(WORK, ignore_errors=True)
 
@@ -77,6 +82,13 @@ def open_menu():
 
 def picker_window():
     return next((window for window in windows() if window.get('app_id') == APP_ID), None)
+
+
+def picker_ready():
+    floating()
+    wait_until(
+        'fzf running', lambda: subprocess.run(['pgrep', '-u', 'tester', '-x', 'fzf'], check=False).returncode == 0
+    )
 
 
 def floating():
@@ -123,6 +135,7 @@ if __name__ == '__main__':
             'prepare': prepare,
             'restore': restore,
             'open-menu': open_menu,
+            'picker-ready': picker_ready,
             'closed': closed,
             'installed': check_installed,
             'removed': check_removed,

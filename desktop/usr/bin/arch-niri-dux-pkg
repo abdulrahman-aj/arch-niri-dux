@@ -6,10 +6,8 @@ set -u
 
 # Prints the picked names, one per line; fails on Escape.
 pick() {
-    fzf --multi --prompt "$1> " --preview "$2" \
-        --preview-window 'down:65%:wrap' --preview-label-pos bottom \
-        --preview-label 'tab: select more, alt-p: hide details, alt-j/k: scroll' \
-        --bind 'alt-p:toggle-preview,alt-k:preview-up,alt-j:preview-down'
+    fzf --multi --prompt "$1> " --preview "$2" --preview-window 'down:65%:wrap' \
+        --preview-label 'tab: select more' --preview-label-pos bottom
 }
 
 install_packages() {
@@ -46,11 +44,11 @@ remove_packages() {
 # The remove preview: what removing one package takes with it, or why pacman refuses.
 removes() {
     local plan
-    plan=$(pacman -Rsp --print-format '%n' "$1" 2>&1)
-    if [[ ${plan} == error:* ]]; then
-        printf 'Pacman will refuse:\n%s\n\n' "${plan#*$'\n'}"
-    else
+    if plan=$(pacman -Rsp --print-format '%n' "$1" 2>&1); then
         printf 'Removes:\n%s\n\n' "${plan}"
+    else
+        # Drop pacman's generic first line; the rest names what needs the package.
+        printf 'Pacman will refuse:\n%s\n\n' "${plan#*$'\n'}"
     fi
     pacman -Qi "$1"
 }
@@ -60,7 +58,8 @@ case ${1:-} in
         "$1_packages"
         status=$?
         echo
-        if ((status == 0)); then echo 'Done.'; else echo "Failed (pacman exit ${status})."; fi
+        # pacman commits all or nothing, and a "no" at its prompt also exits 1.
+        if ((status == 0)); then echo 'Done.'; else echo "Nothing changed (pacman exit ${status})."; fi
         read -rsn1 -p 'Press any key to close.'
         ;;
     removes) removes "$2" ;;

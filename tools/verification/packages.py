@@ -1,7 +1,7 @@
 """Package picker acceptance: Install and Remove › Package from the desktop menu.
 
-The host types into the real menu and terminal and reads the screen with
-tesseract, so each step waits for what a user would see before answering it.
+The host types into the real menu and terminal and reads guest screenshots
+with tesseract, so each step waits for what a user would see before answering it.
 """
 
 import subprocess
@@ -16,7 +16,9 @@ DESCRIPTION = 'picker sample package'
 def wait_screen(vm, name, check, timeout=60):
     deadline = time.monotonic() + timeout
     while True:
-        path = vm.screenshot(name)
+        # QMP screendumps have no surface under VirGL; Niri's own screenshot always works.
+        probe(vm, 'guest', 'screenshot', f'{name}.png')
+        path = vm.directory / f'{name}.png'
         text = subprocess.check_output(['tesseract', str(path), 'stdout'], text=True, stderr=subprocess.DEVNULL)
         text = ' '.join(text.lower().split())
         if check(text):
@@ -42,6 +44,12 @@ def open_picker(vm, row):
     vm.chord('ret')
 
 
+def picker_ready(vm, name, *phrases):
+    """Wait for fzf in the floating terminal, then for its preview label on screen."""
+    probe(vm, 'packages', 'picker-ready')
+    wait_text(vm, name, 'select more', *phrases)
+
+
 def sudo(vm, name):
     wait_text(vm, name, 'password')
     vm.type_graphical(PASSWORD)
@@ -56,12 +64,12 @@ def close(vm, name, check):
 
 
 def verify(vm, passed):
-    probe(vm, 'packages', 'prepare', timeout=240)
     try:
+        probe(vm, 'packages', 'prepare', timeout=240)
         open_picker(vm, 'install')
         # A fresh install has no package lists; the picker fetches them first.
         sudo(vm, 'packages-install-password')
-        wait_text(vm, 'packages-install-picker', DESCRIPTION)
+        picker_ready(vm, 'packages-install-picker', DESCRIPTION)
         vm.type_graphical(SAMPLE)
         vm.chord('ret')
         wait_text(vm, 'packages-install-confirm', 'proceed with installation')
@@ -70,8 +78,9 @@ def verify(vm, passed):
         passed('Install › Package fetched the lists, picked and installed a package in a floating terminal')
 
         open_picker(vm, 'remove')
+        picker_ready(vm, 'packages-remove-picker')
         vm.type_graphical(SAMPLE)
-        wait_text(vm, 'packages-remove-picker', 'removes', DESCRIPTION)
+        wait_text(vm, 'packages-remove-preview', 'removes', DESCRIPTION)
         vm.chord('ret')
         sudo(vm, 'packages-remove-password')
         wait_text(vm, 'packages-remove-confirm', 'do you want to remove')
@@ -80,19 +89,21 @@ def verify(vm, passed):
         passed('Remove › Package previewed and removed the package')
 
         open_picker(vm, 'remove')
+        picker_ready(vm, 'packages-refuse-picker')
         vm.type_graphical('alacritty')
-        wait_text(vm, 'packages-refuse-picker', 'pacman will refuse', 'arch-niri-dux-baseline')
+        wait_text(vm, 'packages-refuse-preview', 'pacman will refuse', 'removing alacritty', 'arch-niri-dux-baseline')
         vm.chord('ret')
         sudo(vm, 'packages-refuse-password')
         close(vm, 'packages-refuse-done', 'refused')
         passed('Remove › Package showed and kept the refusal for a package the desktop baseline needs')
 
         open_picker(vm, 'remove')
-        wait_text(vm, 'packages-integration-picker', 'removes')
-        # fzf's exact-name query: ^arch-niri-dux$
-        vm.chord('shift', '6')
-        vm.type_graphical('arch-niri-dux')
-        vm.chord('shift', '4')
+        picker_ready(vm, 'packages-integration-picker')
+        # Positive control: fzf's exact-name query works and finds the baseline.
+        exact(vm, 'arch-niri-dux-baseline')
+        wait_text(vm, 'packages-integration-baseline', 'removes', 'arch-niri-dux-baseline')
+        vm.chord('ctrl', 'u')
+        exact(vm, 'arch-niri-dux')
         # The preview empties once nothing matches.
         wait_screen(vm, 'packages-integration-query', lambda text: 'removes' not in text)
         vm.chord('ret')
@@ -100,3 +111,10 @@ def verify(vm, passed):
         passed('Remove › Package never offers the integration package')
     finally:
         probe(vm, 'packages', 'restore', timeout=120)
+
+
+def exact(vm, name):
+    """Type fzf's exact-name query ^NAME$ (US layout, as the fixture uses)."""
+    vm.chord('shift', '6')
+    vm.type_graphical(name)
+    vm.chord('shift', '4')
