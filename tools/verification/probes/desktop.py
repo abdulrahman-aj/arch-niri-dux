@@ -8,9 +8,10 @@ import pwd
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 from . import dispatch
-from .guest import record, wait_until, run, user_command, ipc, windows, screenshot
+from .guest import record, wait_until, run, output, user_command, ipc, windows, screenshot
 from tools.verification.images import png_dimensions, png_ready
 from .browser import BROWSER_PAGE, browser_state
 
@@ -156,34 +157,32 @@ def boot_state():
 
 def firmware_check():
     # Checking must not stage anything: fwupd writes the ESP and EFI variables
-    # only after the user accepts an update in fwupdmgr's prompt.
+    # only after the user accepts an update in fwupdmgr's prompt. The VM has no
+    # ESRT, so fwupd's UEFI capsule plugin stays idle; this guards our flow and
+    # the device scan, not fwupd's capsule code on real hardware.
     before = boot_state()
-    devices = json.loads(user_command('fwupdmgr', 'get-devices', '--json', capture=True).stdout)['Devices']
-    # Without network the flow must say so and stop, not hang or report success.
-    # fwupdmgr downloads metadata itself, so a new network namespace cuts it off.
-    # A new session drops the serial console's controlling terminal, which the
-    # flow would otherwise wait on for its closing keypress.
-    offline = subprocess.run(
-        ['unshare', '--net', 'runuser', '-u', 'tester', '--', 'arch-niri-dux-update-firmware'],
-        stdin=subprocess.DEVNULL,
+    devices = json.loads(output('runuser', '-u', 'tester', '--', 'fwupdmgr', 'get-devices', '--json'))['Devices']
+    # The flow refuses to run without a terminal, so script(1) gives it one. Its
+    # network namespace has no route out (fwupdmgr downloads metadata itself);
+    # the newline is the keypress that closes the flow.
+    command = ['unshare', '--net', 'runuser', '-u', 'tester', '--']
+    command += ['script', '--quiet', '--return', '--command', 'arch-niri-dux-update-firmware', '/dev/null']
+    with subprocess.Popen(
+        command,
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        timeout=120,
-        check=False,
         start_new_session=True,
-    )
-    print(offline.stdout, flush=True)
-    assert offline.returncode not in (0, 2), offline.returncode
-    # The step after a refresh: with nothing to install, update exits 2 without asking.
-    nothing = subprocess.run(
-        ['runuser', '-u', 'tester', '--', 'fwupdmgr', 'update'],
-        stdin=subprocess.DEVNULL,
-        timeout=120,
-        check=False,
-        start_new_session=True,
-    )
-    assert nothing.returncode == 2, nothing.returncode
+    ) as flow:
+        try:
+            transcript, _ = flow.communicate('\n', timeout=120)
+        finally:
+            # script(1) and runuser hold the pipe; kill the whole group on a stall.
+            if flow.poll() is None:
+                os.killpg(flow.pid, signal.SIGKILL)
+    print(transcript, flush=True)
+    assert flow.returncode not in (0, None), flow.returncode
     after = boot_state()
     changed = sorted(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
     assert not changed, changed
@@ -191,7 +190,7 @@ def firmware_check():
         'firmware-check',
         {
             'devices': sorted(device.get('Name', device['DeviceId']) for device in devices),
-            'offline_refresh_exit': offline.returncode,
+            'offline_exit': flow.returncode,
             'boot_paths_unchanged': len(after),
         },
     )

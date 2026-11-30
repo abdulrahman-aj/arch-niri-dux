@@ -9,8 +9,6 @@ from tools.verification.payload import probe
 def verify(vm, passed):
     probe(vm, 'desktop', 'desktop', timeout=180)
     passed('Niri, Dux, terminal, Neovim and Chromium smoke checks')
-    probe(vm, 'desktop', 'firmware-check', timeout=300)
-    passed('Firmware check lists devices, stops cleanly offline and leaves the ESP and EFI variables untouched')
     probe(vm, 'desktop', 'session-path', timeout=90)
     passed('Login shells, user services and Niri spawns resolve local user executables')
     probe(vm, 'desktop', 'dux-components', timeout=300)

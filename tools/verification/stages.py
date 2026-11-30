@@ -8,6 +8,8 @@ from tools.verification.payload import probe
 def _policy(vm, passed):
     probe(vm, 'policy', 'check', timeout=180)
     passed('Package presets, systemd policy and PAM-unlocked keyring')
+    probe(vm, 'desktop', 'firmware-check', timeout=300)
+    passed('Firmware flow stops cleanly offline; it and the device scan leave /boot and EFI variables alone')
 
 
 def _network(vm, passed):
