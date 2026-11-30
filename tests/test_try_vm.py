@@ -205,14 +205,17 @@ class TryVmTests(unittest.TestCase):
 
     def test_ask_name_roundtrip_through_real_gum(self):
         with tempfile.TemporaryDirectory() as tmp:
-            bindir, replies = make_bin(tmp, [(0, 'my vm'), (0, 'ok-name')])
+            state = Path(tmp) / 'state'
+            (state / 'taken').mkdir(parents=True)
+            # An invalid name and a taken one are both asked again.
+            bindir, replies = make_bin(tmp, [(0, 'my vm'), (0, 'taken'), (0, 'ok-name')])
             with patch.dict(os.environ, gum_env(bindir, replies)):
                 with patch('builtins.print'):
-                    self.assertEqual(try_vm.ask_name(), 'ok-name')
+                    self.assertEqual(try_vm.ask_name(state), 'ok-name')
             bindir2, replies2 = make_bin(tmp, [(0, '')])
             # Empty answer means the default; tested separately to keep reply files simple.
             with patch.dict(os.environ, gum_env(bindir2, replies2)):
-                self.assertEqual(try_vm.ask_name(), try_vm.DEFAULT_NAME)
+                self.assertEqual(try_vm.ask_name(state), try_vm.DEFAULT_NAME)
 
     def test_ask_positive_int_roundtrip_through_real_gum(self):
         with tempfile.TemporaryDirectory() as tmp:

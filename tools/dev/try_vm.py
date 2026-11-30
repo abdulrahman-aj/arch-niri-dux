@@ -202,15 +202,21 @@ def parse_disk_size(text, ram_gib):
     raise ValueError('Enter a positive whole number.')
 
 
-def ask_name():
+def ask_name(base=None):
     while True:
         name = gum_input('VM name', 'Letters, digits, dot, dash or underscore', DEFAULT_NAME)
         if name is None:
             return None
         try:
-            return parse_vm_name(name)
+            name = parse_vm_name(name)
         except ValueError as error:
             print(error)
+            continue
+        # Checked here, not only in create_vm, so a taken name does not cost the remaining prompts.
+        if vm_dir(name, base).exists():
+            print(f"VM '{name}' already exists; pick another name.")
+            continue
+        return name
 
 
 def ask_positive_int(label, default):
@@ -692,7 +698,7 @@ def create_flow(base=None):
     """Run the New VM prompts and boot the VM; return its name, or None when cancelled."""
     if not check_new_vm_space(base):
         return None
-    name = ask_name()
+    name = ask_name(base)
     if name is None:
         return None
     source = ask_source()
