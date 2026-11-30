@@ -2,6 +2,7 @@
 
 import time
 from tools.verification.constants import PASSWORD
+from tools.verification.dux_update import screen_shows
 from tools.verification.login import click_screen_text
 from tools.verification.payload import probe
 
@@ -58,6 +59,18 @@ def verify_lock(vm, passed):
         timeout=60,
     )
     passed('Screen lock and password unlock')
+
+
+def wait_for_screen(vm, name, phrase, timeout=20):
+    # The plugin parses its catalog on first use; wait for an unselected result
+    # row (OCR skips the selected one) instead of guessing a delay.
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        probe(vm, 'guest', 'screenshot', name + '.png')
+        if screen_shows(vm.directory / (name + '.png'), phrase):
+            return
+        time.sleep(0.5)
+    raise TimeoutError(f'{phrase!r} never appeared on screen; see {name}.png')
 
 
 def verify_emoji(vm, passed):
