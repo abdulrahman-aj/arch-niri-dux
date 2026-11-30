@@ -24,8 +24,7 @@ def run_fixture(args, parser):
         value = args.__dict__.get(attr)
         if value is not None and value is not False:
             parser.error(f'{flag} is for full runs; fixture mode uses --fixture [--kernel-package] [--keep].')
-    raw = args.fixture
-    fixture = newest_accepted_fixture() if raw is None or str(raw) == 'auto' else Path(raw).resolve()
+    fixture = newest_accepted_fixture() if args.fixture == 'auto' else Path(args.fixture).resolve()
     if fixture is None:
         parser.error('No clean main fixture found; run make verify on a clean main checkout or pass --fixture PATH.')
     accepted = fixture.parent

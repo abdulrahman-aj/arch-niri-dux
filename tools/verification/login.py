@@ -2,10 +2,10 @@
 
 import csv
 import shlex
-import struct
 import subprocess
 import time
 from tools.verification.constants import PASSWORD
+from tools.verification.images import png_dimensions
 from tools.verification.payload import probe
 
 
@@ -32,7 +32,7 @@ def click_screen_text(vm, path, phrase):
     )
     words = [row for row in csv.DictReader(output.splitlines(), delimiter='\t') if row.get('text', '').strip()]
     target = phrase.casefold().split()
-    width, height = struct.unpack('>II', path.read_bytes()[16:24])
+    width, height = png_dimensions(path)
     for index in range(len(words) - len(target) + 1):
         match = words[index : index + len(target)]
         if [word['text'].casefold() for word in match] != target:
