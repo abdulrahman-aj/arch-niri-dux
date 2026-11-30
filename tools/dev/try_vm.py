@@ -828,18 +828,19 @@ def interactive(base=None):
     while True:
         vms = list_vms(base)
         names = [path.name for path in vms]
+        labels = {path.name: vm_label(path) for path in vms}
         options = [*names, NEW_LABEL]
         if names:
             options.append(DELETE_LABEL)
         header = 'Your test-drive VMs (Esc quits):' if names else 'No try VMs yet (Esc quits):'
         try:
-            choice = gum_choose(header, options, {path.name: vm_label(path) for path in vms})
+            choice = gum_choose(header, options, labels)
             if choice is None:
                 return
             if choice == NEW_LABEL:
                 create_flow(base)
             elif choice == DELETE_LABEL and names:
-                target = gum_choose('Delete which VM? (Esc keeps all)', names)
+                target = gum_choose('Delete which VM? (Esc keeps all)', names, labels)
                 if target is not None:
                     delete_vm(target, base)
             elif choice in names:

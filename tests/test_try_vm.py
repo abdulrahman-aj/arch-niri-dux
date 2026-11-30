@@ -15,6 +15,24 @@ GUM_SCRIPT = """#!/bin/sh
 # choose/input/confirm pop one "<exit>:<text>" line from $GUM_REPLIES.
 # An "enter:" reply presses Enter at a confirm, taking its default.
 if [ "$1" = "style" ]; then exit 0; fi
+# Like gum 0.17, choose with --label-delimiter refuses an option without it.
+if [ "$1" = "choose" ]; then
+    delimiter=""
+    previous=""
+    for arg in "$@"; do
+        if [ "$previous" = "--label-delimiter" ]; then delimiter="$arg"; fi
+        previous="$arg"
+    done
+    shift
+    while [ -n "$delimiter" ] && [ $# -gt 0 ]; do
+        case "$1" in
+            --header | --label-delimiter) shift 2; continue ;;
+            *"$delimiter"*) ;;
+            *) echo "invalid option format: \"$1\"" >&2; exit 1 ;;
+        esac
+        shift
+    done
+fi
 replies="$GUM_REPLIES"
 line=$(head -n 1 "$replies")
 tail -n +2 "$replies" > "$replies.tmp" && mv "$replies.tmp" "$replies"
@@ -531,6 +549,16 @@ class TryVmTests(unittest.TestCase):
             stale.with_suffix('.iso.source').write_text(try_vm.source_identity(root))
             self.open_demo(temp, [(1, '')])
             self.assertEqual(try_vm.vm_label(directory), label)
+            # Both pickers show the labelled VM and still return its name.
+            bindir, replies = make_bin(Path(temp) / 'menu', [(0, 'Delete a VM'), (0, 'demo'), (0, ''), (1, '')])
+            with (
+                patch.dict(os.environ, gum_env(bindir, replies)),
+                patch('sys.stdin.isatty', return_value=True),
+                patch('sys.stdout.isatty', return_value=True),
+            ):
+                try_vm.interactive(base=Path(temp) / 'state')
+            self.assertFalse(directory.exists())
+            self.assertEqual(replies.read_text(), '')
 
     def test_choices_roundtrip_and_defaults(self):
         with tempfile.TemporaryDirectory() as temp:
