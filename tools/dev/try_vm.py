@@ -2,10 +2,11 @@
 """Guided persistent test-drive VMs for humans (`make try`).
 
 Disks persist under ~/.local/share/arch-niri-dux/try/<name>/; every open
-attaches the VM's stored install source (release or checkout ISO) with the
-disk first in boot order."""
+attaches the VM's stored install source (release or checkout ISO), when one
+exists, with the disk first in boot order."""
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -31,6 +32,10 @@ DEFAULT_RAM_GIB = 8
 DEFAULT_DISK_GIB = 48
 # An installed VM's qcow2 measured 5.6-6.0 GiB; the rest is room to use it.
 VM_SPACE = 8 * 1024**3
+# A fresh qcow2 allocates under 1 MiB and the live installer never writes to
+# the target disk, so anything below this has never been installed to. An
+# install writes several GiB.
+BLANK_DISK_BYTES = 64 * 1024**2
 RELEASE = 'release'
 DEVELOPMENT = 'development'
 # Release ISOs come from `make iso`; checkout ISOs from `make iso-development`
@@ -255,6 +260,9 @@ def iso_for_kind(kind):
     out = Path(os.environ.get('TRY_OUT_DIR', str(ROOT / 'out')))
     if kind == DEVELOPMENT:
         candidates = sorted(out.glob('*-development.iso'))
+        # An ISO built from this exact checkout, such as one copied in from
+        # another machine, beats a newer-dated one built from other code.
+        candidates = [iso for iso in candidates if not checkout_changed_since(iso)] or candidates
     else:
         candidates = sorted(path for path in out.glob('*.iso') if not path.name.endswith('-development.iso'))
     return candidates[-1] if candidates else None
@@ -265,6 +273,50 @@ def checkout_changed_since(iso):
         return iso.with_suffix('.iso.source').read_text().strip() != source_identity(ROOT)
     except (subprocess.CalledProcessError, OSError):
         return True
+
+
+# host.sh hashes an empty `git diff HEAD` for a clean tree.
+CLEAN_DIFF = hashlib.sha256(b'').hexdigest()
+
+
+def git_output(*args):
+    completed = subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, text=True, check=False)
+    return completed.stdout.strip() if completed.returncode == 0 else ''
+
+
+def branch_of(commit):
+    """A local branch name for commit, like `main~2`, or '' when none holds it.
+
+    The current branch comes first: a commit often sits on several branches,
+    and the one checked out is the one the human means."""
+    current = git_output('symbolic-ref', '--quiet', '--short', 'HEAD')
+    patterns = [f'refs/heads/{current}'] if current else []
+    for pattern in [*patterns, 'refs/heads/*']:
+        name = git_output('name-rev', '--name-only', '--no-undefined', f'--refs={pattern}', commit)
+        if name:
+            return name
+    return ''
+
+
+def describe_source(identity):
+    """Short commit, its branch and an uncommitted-changes note from an .iso.source identity."""
+    commit, _, diff = identity.strip().partition('\n')
+    if not commit:
+        return 'an unknown commit'
+    branch = branch_of(commit)
+    text = commit[:7] + (f' ({branch})' if branch else '')
+    if diff.strip() != CLEAN_DIFF:
+        text += ' with uncommitted changes'
+    return text
+
+
+def describe_iso(iso):
+    """The ISO's file name plus its source commit when it carries one (checkout ISOs do)."""
+    try:
+        identity = iso.with_suffix('.iso.source').read_text()
+    except OSError:
+        return iso.name
+    return f'{iso.name}, built from {describe_source(identity)}'
 
 
 def gib(size):
@@ -562,17 +614,35 @@ def run_build(kind):
     return False
 
 
-def ensure_iso(kind):
+def disk_is_blank(disk):
+    return disk.stat().st_blocks * 512 < BLANK_DISK_BYTES
+
+
+def ensure_iso(kind, blank):
+    """The ISO to attach, or None; builds a missing or stale one only for a blank disk.
+
+    A blank disk installs from the ISO, so building defaults to yes: installing
+    old code would defeat the test. An installed disk boots first and never
+    reads the ISO, so it boots without asking. It gets only a current ISO: a
+    disk left unbootable by an unfinished install falls through to the ISO,
+    and a stale one would install old code unannounced."""
     iso = iso_for_kind(kind)
+    stale = iso is not None and kind == DEVELOPMENT and checkout_changed_since(iso)
+    if not blank:
+        return None if iso is None or stale else iso.resolve()
     if iso is None:
-        reason, default_yes = f'No {kind} installer ISO in out/ yet.', True
-    elif kind == DEVELOPMENT and checkout_changed_since(iso):
-        reason, default_yes = 'This checkout changed since the checkout ISO was built.', False
+        reason = f'No {kind} installer ISO in out/ yet.'
+    elif stale:
+        try:
+            here = describe_source(source_identity(ROOT))
+        except (subprocess.CalledProcessError, OSError):
+            here = 'a commit git cannot read'
+        reason = f'The checkout ISO is out of date.\nISO:      {describe_iso(iso)}\nCheckout: {here}'
     else:
         return iso.resolve()
+    gum_style(reason, warning=True)
     minutes = round(sum(seconds for _, _, seconds in BUILD_STAGES[kind]) / 60)
-    prompt = f'{reason} Build it now? That takes about {minutes} minutes.'
-    if gum_confirm(prompt, default_yes):
+    if gum_confirm(f'Build the {kind} ISO now? That takes about {minutes} minutes.', True):
         if not run_build(kind):
             raise SystemExit(f'The {kind} ISO was not built, so the VM did not start.')
         iso = iso_for_kind(kind) or iso
@@ -607,8 +677,9 @@ def build_qemu_command(*, code, variables, disk, iso, ram_gib, gl):
     command += ['-drive', f'if=none,id=target-disk,format=qcow2,file={disk}']
     command += ['-device', 'virtio-blk-pci,drive=target-disk,bootindex=1']
     command += ['-nic', 'user,model=virtio-net-pci']
-    command += ['-drive', f'if=none,id=install-media,format=raw,readonly=on,file={iso}']
-    command += ['-device', 'qemu-xhci', '-device', 'usb-storage,drive=install-media,bootindex=2']
+    if iso is not None:
+        command += ['-drive', f'if=none,id=install-media,format=raw,readonly=on,file={iso}']
+        command += ['-device', 'qemu-xhci', '-device', 'usb-storage,drive=install-media,bootindex=2']
     return command
 
 
@@ -651,11 +722,19 @@ def open_vm(name, base=None):
     if not variables.exists():
         shutil.copyfile(template, variables)
     choices = read_choices(directory)
-    iso = ensure_iso(choices['source'])
+    blank = disk_is_blank(disk)
+    iso = ensure_iso(choices['source'], blank)
     render = Path(os.environ.get('QEMU_RENDER_NODE', '/dev/dri/renderD128'))
     gl = os.access(render, os.R_OK | os.W_OK)
     command = build_qemu_command(code=code, variables=variables, disk=disk, iso=iso, ram_gib=choices['ram_gib'], gl=gl)
-    print(f"Booting '{name}' from its disk, with {iso.name} attached as the installer.")
+    if blank:
+        print(f"Booting '{name}' to install from {describe_iso(iso)}.")
+    else:
+        print(f"Booting '{name}' from its installed disk.")
+        if iso is None:
+            print(
+                'No current installer is attached. If the VM does not boot (for example, an unfinished install), delete it and create it again.'
+            )
     log_path = directory / 'qemu.log'
     start = time.monotonic()
 
@@ -663,7 +742,9 @@ def open_vm(name, base=None):
         return [
             f'{CYAN}{SPINNER[tick % len(SPINNER)]}{RESET} {BOLD}{name}{RESET} is running  {clock(time.monotonic() - start)}'
             f'  {DIM}disk {gib(disk.stat().st_blocks * 512)}{RESET}',
-            f'{DIM}Install in the VM window, then quit it to come back here. Reopen boots the installed system.{RESET}',
+            f'{DIM}Install in the VM window, then quit it to come back here. Reopen boots the installed system.{RESET}'
+            if blank
+            else f'{DIM}Quit the VM window to come back here.{RESET}',
         ]
 
     # QEMU's own messages go to a log so they cannot scramble the status lines.
