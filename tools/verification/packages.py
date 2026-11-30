@@ -109,9 +109,16 @@ def verify(vm, passed):
         wait_text(vm, 'packages-integration-baseline', 'removes', 'arch-niri-dux-baseline')
         vm.chord('ctrl', 'u')
         exact(vm, 'arch-niri-dux')
-        # fzf's counter reads "0/N (0)" once the whole query is in and nothing
-        # matches; tesseract sometimes reads the slash as a 7.
-        wait_screen(vm, 'packages-integration-query', lambda text: re.search(r'(^|\s)0[/7]\d+ \(0\)', text))
+        # Enter must follow the whole query, and QEMU delivers queued keys
+        # late. Wait for fzf's "0/N (0)" counter (tesseract reads the slash as
+        # 7 or 1), but no more than 15 s: the verdict is whether the terminal
+        # closes, so a misread counter must not fail the stage.
+        try:
+            wait_screen(
+                vm, 'packages-integration-query', lambda text: re.search(r'(^|\s)0\S?\d+ \(0\)', text), timeout=15
+            )
+        except TimeoutError:
+            pass
         vm.chord('ret')
         probe(vm, 'packages', 'not-offered')
         passed('Remove › Package never offers the integration package')
