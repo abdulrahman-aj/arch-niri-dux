@@ -169,7 +169,7 @@ Drive the kept VM with `python3 -m tools.vm.console` (one driver at a time):
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug sh '<command>'
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug shot <name.png>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug click <x_frac> <y_frac>
-./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug key <qcode>
+./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug key <qcode> [<qcode>...]  # several keys press as one chord
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug probe <module> <function>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug poweroff
 ```

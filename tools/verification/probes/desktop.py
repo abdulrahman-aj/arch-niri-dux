@@ -123,6 +123,27 @@ def niri_overrides():
     )
 
 
+def desktop_menu():
+    sheet = json.loads(user_command('dms', 'keybinds', 'show', 'niri', capture=True).stdout)
+    binds = {bind['key']: bind for group in sheet['binds'].values() for bind in group}
+    assert binds['Mod+Alt+Space']['action'] == 'spawn arch-niri-dux-menu', binds.get('Mod+Alt+Space')
+
+    def menu_processes():
+        pattern = '^(/bin/bash /usr/bin/arch-niri-dux-menu|dms dmenu)'
+        listed = subprocess.run(
+            ['pgrep', '-u', 'tester', '-a', '-f', pattern], stdout=subprocess.PIPE, text=True, check=False
+        )
+        return listed.stdout.splitlines()
+
+    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
+    wait_until('Desktop menu waiting in dms dmenu', lambda: any('dms dmenu' in line for line in menu_processes()))
+    # A second press closes the menu; a new dmenu session would otherwise strand
+    # the first instance and its client.
+    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
+    wait_until('Second press closed the desktop menu', lambda: not menu_processes(), timeout=15)
+    record('desktop-menu', {'bind': 'Mod+Alt+Space', 'opens': True, 'second_press_closes': True})
+
+
 def desktop():
     versions = run('pacman', '-Q', 'arch-niri-dux', 'arch-niri-dux-baseline', stdout=subprocess.PIPE).stdout
     owned = [
@@ -178,6 +199,7 @@ def desktop():
     )
     fonts()
     niri_overrides()
+    desktop_menu()
     user_command('niri', 'validate')
     user_command('gh', '--version')
     user_command('git', '--version')
@@ -579,6 +601,7 @@ if __name__ == '__main__':
         {
             'desktop': desktop,
             'niri-overrides': niri_overrides,
+            'desktop-menu': desktop_menu,
             'greeter': greeter,
             'fonts': fonts,
             'dux-components': dux_components,
