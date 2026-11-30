@@ -1,12 +1,12 @@
 """Checkout identity: clean, dirty, staged, untracked and ignored states."""
 
 import hashlib
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
 
 from tools.workspace.source import checkout_state
-from tests.git_isolation import check_git_output
 
 
 class CheckoutEvidenceTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class CheckoutEvidenceTests(unittest.TestCase):
             root = Path(temporary)
 
             def git(*args):
-                return check_git_output(*args, cwd=root)
+                return subprocess.check_output(['git', *args], cwd=root)
 
             git('init', '-q')
             (root / '.gitignore').write_text('out/\n')
