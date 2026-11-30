@@ -39,6 +39,23 @@ class IntegrationSourceTests(unittest.TestCase):
                 self.assertEqual(archive.extractfile('archiso/packages.live').read(), b'# fixture live list\n')
                 self.assertTrue(all(entry.uid == entry.gid == 0 and entry.mtime == 1234 for entry in archive))
 
+    def test_archive_leaves_out_python_caches(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'packages/integration').mkdir(parents=True)
+            (root / 'packages/integration/PKGBUILD').write_text('pkgname=example\n')
+            (root / 'packages/packages.target').write_text('base\n')
+            (root / 'packages/omarchy-pin.json').write_text('[]\n')
+            (root / 'packages/dux-apps-recipes.json').write_text('[]\n')
+            helper = root / 'desktop/usr/lib/arch-niri-dux/helper'
+            (helper.parent / '__pycache__').mkdir(parents=True)
+            helper.write_text('#!/usr/bin/env python3\n')
+            (helper.parent / '__pycache__/helper.cpython-314.pyc').write_bytes(b'stale')
+            (root / 'work').mkdir()
+            with tarfile.open(builder.prepare_source(root, root / 'work', 1234)) as archive:
+                names = {name for name in archive.getnames() if name.startswith('desktop/')}
+            self.assertEqual(names, {'desktop/usr/lib/arch-niri-dux/helper'})
+
     def test_archive_refuses_linked_inputs(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
