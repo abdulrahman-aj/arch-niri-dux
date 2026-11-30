@@ -595,6 +595,9 @@ def installed_dux_themes(user, skel=None):
             f'USER={user}',
             f'XDG_RUNTIME_DIR={runtime}',
             f'TMPDIR={tmp}',
+            # No session bus: otherwise the server autolaunches one, which then
+            # starts portals under this throwaway account.
+            'DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent',
             'PATH=/usr/bin',
             'dms',
             'debug-srv',
@@ -626,6 +629,11 @@ def installed_dux_themes(user, skel=None):
         except subprocess.TimeoutExpired:
             server.kill()
             server.wait()
+        subprocess.run(['pkill', '-KILL', '-u', user], check=False)
+        wait_until(
+            f'No processes left for {user}',
+            lambda: subprocess.run(['pgrep', '-u', user], stdout=subprocess.DEVNULL, check=False).returncode == 1,
+        )
         run('userdel', '-r', user)
 
 
