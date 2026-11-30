@@ -40,6 +40,28 @@ class UpdateFirmwareTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.ran.exists(), 'fwupdmgr ran without a terminal')
 
+    def test_refuses_when_output_is_piped(self):
+        # `... | tee log` keeps a terminal on stdin; fwupdmgr still skips its questions.
+        controller, terminal = os.openpty()
+        # A queued keypress lets a flow that wrongly proceeds finish, so it fails here rather than timing out.
+        os.write(controller, b'x')
+        try:
+            result = subprocess.run(
+                ['bash', str(FLOW)],
+                stdin=terminal,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                env=self.env,
+                timeout=30,
+                check=False,
+                start_new_session=True,
+            )
+        finally:
+            os.close(terminal)
+            os.close(controller)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.ran.exists(), 'fwupdmgr ran with its output piped')
+
     def test_runs_fwupdmgr_in_a_terminal(self):
         # Control: the same fake is reached when a terminal is present.
         controller, terminal = os.openpty()

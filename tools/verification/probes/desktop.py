@@ -164,7 +164,7 @@ def firmware_check():
     devices = json.loads(output('runuser', '-u', 'tester', '--', 'fwupdmgr', 'get-devices', '--json'))['Devices']
     # The flow refuses to run without a terminal, so script(1) gives it one. Its
     # network namespace has no route out (fwupdmgr downloads metadata itself);
-    # the newline is the keypress that closes the flow.
+    # 'n' closes the flow, and would decline any update prompt fwupdmgr showed.
     command = ['unshare', '--net', 'runuser', '-u', 'tester', '--']
     command += ['script', '--quiet', '--return', '--command', 'arch-niri-dux-update-firmware', '/dev/null']
     with subprocess.Popen(
@@ -176,7 +176,7 @@ def firmware_check():
         start_new_session=True,
     ) as flow:
         try:
-            transcript, _ = flow.communicate('\n', timeout=120)
+            transcript, _ = flow.communicate('n\n', timeout=120)
         finally:
             # script(1) and runuser hold the pipe; kill the whole group on a stall.
             if flow.poll() is None:
