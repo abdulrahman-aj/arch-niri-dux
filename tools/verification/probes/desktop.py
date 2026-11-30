@@ -353,6 +353,59 @@ def dux_components():
             'search_http_listener_absent': True,
         },
     )
+    notification_keys()
+
+
+def notification_keys():
+    # Probes cannot press keys, so run what each chord is bound to in the
+    # session's keybind sheet; a user rebind or a broken bind fails here.
+    sheet = json.loads(user_command('dms', 'keybinds', 'show', 'niri', capture=True).stdout)
+    binds = {bind['key']: bind['action'] for group in sheet['binds'].values() for bind in group}
+
+    def press(key):
+        verb, *command = binds[key].split()
+        assert verb == 'spawn', (key, binds[key])
+        user_command('niri', 'msg', 'action', 'spawn', '--', *command)
+
+    def popups():
+        layers = json.loads(user_command('niri', 'msg', '--json', 'layers', capture=True).stdout)
+        return sum(layer['namespace'] == 'dms:notification-popup' for layer in layers)
+
+    def notify(name):
+        # Dux keeps critical popups until they close. notify-send --wait prints
+        # the invoked action; the subshell marks when the notification closed.
+        # Its output goes only to the file, so a notification left open never
+        # holds the probe's stdout. Dux drops a copy of a notification seen in
+        # the last 5 s, so each body is unique.
+        path = Path('/tmp', name)
+        path.unlink(missing_ok=True)
+        command = '(notify-send --wait --urgency=critical --action=default=Open "$1" "$2"; echo closed) >"$3" 2>&1 &'
+        user_command('sh', '-c', command, 'sh', name, os.urandom(8).hex(), str(path))
+        return path
+
+    def outcome(path):
+        return path.read_text().split() if path.is_file() else []
+
+    user_command('dms', 'ipc', 'call', 'notifications', 'clearAll')
+    wait_until('No notification popups', lambda: popups() == 0, timeout=15)
+    dismissed = notify('notification-dismiss')
+    # Dismiss acts on popups on screen, so wait for one before pressing.
+    wait_until('Notification popup', lambda: popups() == 1, timeout=15)
+    press('Mod+Alt+Comma')
+    wait_until('Mod+Alt+Comma dismissed the notification', lambda: outcome(dismissed) == ['closed'], timeout=15)
+    invoked = notify('notification-invoke')
+    wait_until('Notification popup', lambda: popups() == 1, timeout=15)
+    press('Mod+Ctrl+Comma')
+    wait_until('Mod+Ctrl+Comma ran the default action', lambda: outcome(invoked) == ['default', 'closed'], timeout=15)
+    cleared = [notify('notification-clear-1'), notify('notification-clear-2')]
+    wait_until('Two notification popups', lambda: popups() == 2, timeout=15)
+    press('Mod+Shift+Comma')
+    wait_until(
+        'Mod+Shift+Comma dismissed every notification',
+        lambda: all(outcome(path) == ['closed'] for path in cleared),
+        timeout=15,
+    )
+    record('notification-keys', {'dismiss': True, 'invoke_default_action': True, 'dismiss_all': True})
 
 
 def file_manager_activation():
@@ -605,6 +658,7 @@ if __name__ == '__main__':
             'greeter': greeter,
             'fonts': fonts,
             'dux-components': dux_components,
+            'notification-keys': notification_keys,
             'file-manager-activation': file_manager_activation,
             'themes': themes,
             'wallpaper': wallpaper,

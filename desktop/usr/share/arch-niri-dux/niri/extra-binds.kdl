@@ -1,6 +1,12 @@
 // Binds this project adds to the vendored Dux set. defaults.kdl includes this
 // after binds.kdl, so the user's dms/binds.kdl and overrides.kdl still win.
 binds {
+    // Omarchy's notification keys are the Super+Comma family. Mod+Comma is Dux
+    // Settings, so Ctrl takes Omarchy's act-on-latest; Alt and Shift keep their
+    // Omarchy meanings. Do not disturb is in the desktop menu's Toggle level.
+    Mod+Alt+Comma hotkey-overlay-title="Dismiss Notification" { spawn "dms" "ipc" "call" "notifications" "dismiss"; }
+    Mod+Ctrl+Comma hotkey-overlay-title="Open Latest Notification" { spawn "dms" "ipc" "call" "notifications" "invokeLast"; }
+    Mod+Shift+Comma hotkey-overlay-title="Dismiss All Notifications" { spawn "dms" "ipc" "call" "notifications" "clearAll"; }
     // Omarchy users know this chord for its system menu.
     Mod+Alt+Space hotkey-overlay-title="Desktop Menu" { spawn "arch-niri-dux-menu"; }
 }
