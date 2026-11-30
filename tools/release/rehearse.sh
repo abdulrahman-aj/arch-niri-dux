@@ -6,8 +6,11 @@ tag=${2:?Usage: make rehearse-release ARGS='ISO TAG'}
 mkdir -p out/rehearsal-repo
 bsdtar -xf "$iso" -C out/rehearsal-repo repo
 chmod u+w out/rehearsal-repo/repo
-# The database must come from this ISO's build: only that build's identity signed it.
-cmp out/integration/integration.manifest.json out/rehearsal-repo/repo/integration.manifest.json
+# The database must come from this ISO's build. Each build signs with a fresh
+# identity, so its package signatures differ from every other build's.
+for signature in out/integration/*.pkg.tar.zst.sig; do
+    cmp "$signature" "out/rehearsal-repo/repo/${signature##*/}"
+done
 cp out/integration/arch-niri-dux.db* out/rehearsal-repo/repo/
 rm -f out/rehearsal-port
 python3 -m tools.build.serve_state --directory out/rehearsal-repo/repo --port-file out/rehearsal-port >out/rehearsal-http.log 2>&1 &
