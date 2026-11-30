@@ -6,7 +6,7 @@ anything you care about: choosing Erase in the installer deletes everything on t
 ## 1. Download
 
 <!-- TODO(maintainer): replace with the ISO download link once hosting is decided. -->
-**Download link: not published yet.** Download these three files from the release page and keep them in one folder:
+**Download link: not published yet.** Download these three files and keep them in one folder:
 
 - `arch-niri-dux-0.3.3-x86_64.iso`, the installer
 - `SHA256SUMS`, the file's checksum
