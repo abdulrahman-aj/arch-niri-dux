@@ -144,6 +144,23 @@ def desktop_menu():
     record('desktop-menu', {'bind': 'Mod+Alt+Space', 'opens': True, 'second_press_closes': True})
 
 
+def night_light_on():
+    return user_command('dms', 'ipc', 'call', 'night', 'status', capture=True).stdout.strip().lower() == 'true'
+
+
+def menu_search_start():
+    record('menu-search', {'night_light_before': night_light_on()})
+
+
+def menu_search_ran():
+    before = json.loads(Path('/run/verify/menu-search.json').read_text())['night_light_before']
+    wait_until('Launcher result toggled night light', lambda: night_light_on() != before, timeout=15)
+    # Leave the desktop as the stage found it.
+    user_command('dms', 'ipc', 'call', 'night', 'toggle')
+    wait_until('Night light restored', lambda: night_light_on() == before, timeout=15)
+    record('menu-search', {'night_light_before': before, 'toggled_from_launcher': True})
+
+
 def desktop():
     versions = run('pacman', '-Q', 'arch-niri-dux', 'arch-niri-dux-baseline', stdout=subprocess.PIPE).stdout
     owned = [
@@ -602,6 +619,8 @@ if __name__ == '__main__':
             'desktop': desktop,
             'niri-overrides': niri_overrides,
             'desktop-menu': desktop_menu,
+            'menu-search-start': menu_search_start,
+            'menu-search-ran': menu_search_ran,
             'greeter': greeter,
             'fonts': fonts,
             'dux-components': dux_components,

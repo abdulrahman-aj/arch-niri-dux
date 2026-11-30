@@ -1,5 +1,8 @@
 {
   "archNiriDuxRelease": {
     "enabled": true
+  },
+  "archNiriDuxMenu": {
+    "enabled": true
   }
 }
