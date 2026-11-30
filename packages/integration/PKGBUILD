@@ -52,8 +52,7 @@ package_arch-niri-dux() {
     install -d "$pkgdir/etc/arch-niri-dux/firewall.d"
     chmod 0755 "$pkgdir/usr/bin/arch-niri-dux-migrate" \
         "$pkgdir/usr/bin/arch-niri-dux-keyring-recover" \
-        "$pkgdir/usr/bin/arch-niri-dux-menu" \
-        "$pkgdir/usr/bin/arch-niri-dux-update-firmware"
+        "$pkgdir/usr/bin/arch-niri-dux-menu"
     # Vendor wants apply to already-installed systems too; /etc can override.
     install -d "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants"
     ln -s ../arch-niri-dux-migrate.service \
@@ -61,6 +60,7 @@ package_arch-niri-dux() {
     chmod 0755 "$pkgdir/usr/lib/arch-niri-dux/apply-nvidia" \
         "$pkgdir/usr/lib/arch-niri-dux/initialize-application-themes" \
         "$pkgdir/usr/lib/arch-niri-dux/lid-close"
+    chmod 0755 "$pkgdir/usr/bin/arch-niri-dux-update-firmware"
     install -Dm644 "$srcdir/desktop/usr/share/arch-niri-dux/DUX-LICENSE" \
         "$pkgdir/usr/share/licenses/$pkgname/DUX-LICENSE"
     # Originals remain pinned source inputs; sessions load the generated files.
