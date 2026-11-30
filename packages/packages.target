@@ -105,3 +105,6 @@ smartmontools
 dnsmasq
 i2c-tools
 qt6-imageformats
+tesseract
+tesseract-data-eng
+zbar

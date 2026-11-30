@@ -20,7 +20,7 @@ MARKER_RE = re.compile(r'__VERIFY_[0-9A-Fa-f]+__:[0-9]+')
 ECHO_RE = re.compile(r'__VERIFY_[0-9A-Fa-f]+__:%s')
 # Suspend and recovery reboot onto the evidence disk, which a kept
 # failed-verify run unlinked; running them would destroy the debug session.
-STAGES = ('apps', 'browser', 'camera', 'desktop', 'dux_update', 'pdf')
+STAGES = ('apps', 'browser', 'camera', 'capture', 'desktop', 'dux_update', 'pdf')
 
 
 def clean_output(output):

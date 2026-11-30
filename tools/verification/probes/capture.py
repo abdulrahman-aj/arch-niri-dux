@@ -1,0 +1,107 @@
+"""OCR and QR capture acceptance behavior.
+
+A fullscreen window shows known text or a known QR code, the picker's saved
+last region is seeded, and the host confirms the pick with Enter, as a user would.
+"""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+from . import dispatch
+from .guest import record, user_command, wait_until, windows
+
+TEXT = 'Dux reads this sentence'
+QR = 'https://example.com/dux-verify-qr'
+APP_ID = 'verify-capture'
+STATUS = Path('/tmp/verify-capture.status')
+SENTINEL = 'verify-capture-clipboard-sentinel'
+STATE = Path('/home/tester/.cache/dms/screenshot-state.json')
+
+
+def output_size():
+    output = json.loads(user_command('niri', 'msg', '--json', 'focused-output', capture=True).stdout)
+    return output['logical']['width'], output['logical']['height']
+
+
+def show(kind):
+    """Show TEXT in a terminal, or QR in an image viewer, fullscreen."""
+    close()
+    if kind == 'text':
+        command = [
+            'alacritty',
+            '--class',
+            APP_ID,
+            '-o',
+            'font.size=28',
+            '-e',
+            'sh',
+            '-c',
+            f'echo {TEXT}; sleep infinity',
+        ]
+    else:
+        image = Path('/tmp/verify-capture-qr.png')
+        user_command('dms', 'qr', '--no-render', '--module-size', '12', '-o', str(image), QR)
+        command = ['loupe', str(image)]
+    user_command('niri', 'msg', 'action', 'spawn', '--', *command)
+    match = APP_ID if kind == 'text' else 'org.gnome.Loupe'
+    window = wait_until('Capture sample window', lambda: next((w for w in windows() if w.get('app_id') == match), None))
+    user_command('niri', 'msg', 'action', 'focus-window', '--id', str(window['id']))
+    user_command('niri', 'msg', 'action', 'fullscreen-window', '--id', str(window['id']))
+    width, height = output_size()
+    wait_until(
+        'Capture sample fullscreen',
+        lambda: next(w for w in windows() if w['id'] == window['id'])['layout']['window_size'] == [width, height],
+        timeout=15,
+    )
+
+
+def close():
+    subprocess.run(
+        ['pkill', '-u', 'tester', '-f', f'^alacritty --class {APP_ID}|^loupe /tmp/verify-capture'], check=False
+    )
+
+
+def start(kind, region):
+    """Seed the picker's last region (whole screen, or its empty lower right) and start a capture."""
+    width, height = output_size()
+    x, y = (0, 0) if region == 'all' else (width // 2, height // 2)
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps({'last_region': {'x': x, 'y': y, 'width': width - x, 'height': height - y}}))
+    subprocess.run(['chown', '-R', 'tester:tester', str(STATE.parent)], check=True)
+    user_command('sh', '-c', f'printf %s {SENTINEL} | wl-copy')
+    STATUS.unlink(missing_ok=True)
+    user_command('niri', 'msg', 'action', 'spawn', '--', 'sh', '-c', f'arch-niri-dux-capture {kind}; echo $? >{STATUS}')
+    # The picker is up once dms has a region selector process waiting.
+    wait_until(
+        'Region picker open',
+        lambda: (
+            subprocess.run(
+                ['pgrep', '-u', 'tester', '-f', '^dms screenshot region'], stdout=subprocess.DEVNULL, check=False
+            ).returncode
+            == 0
+        ),
+    )
+
+
+def finished(kind, expected):
+    status = int(wait_until('Capture finished', lambda: STATUS.is_file() and STATUS.read_text().strip(), timeout=60))
+    clipboard = user_command('wl-paste', '--no-newline', capture=True).stdout
+    found = (TEXT if kind == 'text' else QR) in ' '.join(clipboard.split())
+    if expected == 'found':
+        assert status == 0 and found, (status, clipboard)
+    else:
+        assert status == 1 and clipboard == SENTINEL, (status, clipboard)
+    record(f'capture-{kind}-{expected}', {'status': status, 'clipboard': clipboard})
+
+
+if __name__ == '__main__':
+    dispatch(
+        'capture',
+        {
+            'show': lambda: show(sys.argv[2]),
+            'close': close,
+            'start': lambda: start(sys.argv[2], sys.argv[3]),
+            'finished': lambda: finished(sys.argv[2], sys.argv[3]),
+        },
+    )
