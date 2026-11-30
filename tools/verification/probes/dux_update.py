@@ -342,6 +342,9 @@ def check():
         )
     finally:
         restore_pacman_conf()
+    # Back to the shipped 6-hour interval for later stages.
+    set_interval(SIX_HOURS)
+    shutil.rmtree(WORK)
 
 
 def pending_release(current):
@@ -356,9 +359,9 @@ def outside():
     asks for a recheck once pacman's log goes quiet. The button shows exactly
     while Dux's state lists a newer arch-niri-dux, so the state stands in for it.
     """
+    # At the shipped 6-hour interval no scheduled check can race this step.
+    WORK.mkdir(mode=0o755)
     try:
-        for name in ('source', 'build', 'packages'):
-            shutil.rmtree(WORK / name)
         packages = build_candidate(2)
         candidate = subprocess.check_output(
             ['pacman', '-Qp', str(next(packages.glob('arch-niri-dux-[0-9]*.pkg.tar.zst')))], text=True
@@ -371,7 +374,11 @@ def outside():
             release = pending_release(current)
             return current['phase'] == 'idle' and release and release['toVersion'] == candidate and current
 
-        offer = wait_until('Dux offering the next release', offered)
+        try:
+            offer = wait_until('Dux offering the next release', offered)
+        except TimeoutError:
+            record('dux-update-state', state())
+            raise
         run('pacman', '-Syu', '--noconfirm')
         installed_at = time.monotonic()
 
@@ -384,7 +391,7 @@ def outside():
         except TimeoutError:
             record('dux-update-state', state())
             raise
-        # Not the scheduled check: that runs one 5-minute interval after the offer's.
+        # Not the scheduled check: that runs 6 hours after the offer's.
         assert after['lastCheckUnix'] < offer['nextCheckUnix'], (offer, after)
         record(
             'dux-update-outside',
@@ -400,8 +407,6 @@ def outside():
         )
     finally:
         restore_pacman_conf()
-    # Back to the shipped 6-hour interval for later stages.
-    set_interval(SIX_HOURS)
     shutil.rmtree(WORK)
 
 
