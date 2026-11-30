@@ -2,7 +2,6 @@
 
 import time
 from tools.verification.constants import PASSWORD
-from tools.verification.dux_update import screen_shows
 from tools.verification.login import click_screen_text
 from tools.verification.payload import probe
 
@@ -30,18 +29,6 @@ def verify(vm, passed):
     verify_emoji(vm, passed)
 
 
-def wait_for_screen(vm, name, phrase, timeout=20):
-    # The launcher shows plugin rows after the plugin's first listing finishes;
-    # wait for the row instead of guessing a delay.
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        probe(vm, 'guest', 'screenshot', name + '.png')
-        if screen_shows(vm.directory / (name + '.png'), phrase):
-            return
-        time.sleep(0.5)
-    raise TimeoutError(f'{phrase!r} never appeared on screen; see {name}.png')
-
-
 def verify_menu_search(vm, passed):
     # Typing a desktop menu row's name in the launcher finds the row, and Enter
     # runs the same action the menu runs.
@@ -49,7 +36,12 @@ def verify_menu_search(vm, passed):
     vm.chord('meta_l', 'spc')
     time.sleep(1)
     vm.type_graphical('disturb')
-    wait_for_screen(vm, '02-menu-search', 'do not disturb')
+    # The plugin lists its rows in about 0.1 s after the second keystroke. OCR
+    # can't read the selected row, so settle instead. Only the plugin row
+    # toggles Do not disturb (Settings' row opens a page), so a missing row
+    # fails the probe below rather than passing.
+    time.sleep(3)
+    probe(vm, 'guest', 'screenshot', '02-menu-search.png')
     vm.chord('ret')
     probe(vm, 'desktop', 'menu-search-ran', timeout=60)
     passed('Launcher search finds the desktop menu Do not disturb row and Enter runs it')

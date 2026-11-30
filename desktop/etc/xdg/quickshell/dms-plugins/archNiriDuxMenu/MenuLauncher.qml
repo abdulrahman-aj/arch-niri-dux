@@ -6,8 +6,9 @@ import Quickshell.Io
 // live on/off state come from `arch-niri-dux-menu --list`, which reads the
 // table the menu itself draws, so a new menu row is searchable with no edit
 // here. Dux lists these results under any query of two or more characters;
-// the ">" trigger lists them alone. New accounts rank them above Dux's
-// Settings results (launcherPluginOrder in config.d), so Enter runs the row.
+// the ">" trigger lists them alone. New accounts rank them after matching
+// apps but above Dux's Settings and clipboard results (launcherPluginOrder in
+// config.d).
 Item {
     id: root
 

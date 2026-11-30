@@ -1,6 +1,7 @@
 {
   "launcherPluginOrder": [
     "archNiriDuxMenu",
-    "dms_settings_search"
+    "dms_settings_search",
+    "dms_clipboard_search"
   ]
 }
