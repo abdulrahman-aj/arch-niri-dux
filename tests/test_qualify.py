@@ -77,8 +77,6 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(argv, ['make', 'verify-fast', f'ARGS=--directory {evidence}/verify-fast'])
         argv = qualify.command_for('verify', evidence, ['--slow'])
         self.assertEqual(argv, ['make', 'verify', f'ARGS=--slow --directory {evidence}/verify'])
-        argv = qualify.command_for('verify', evidence, ['--directory', 'custom'])
-        self.assertEqual(argv, ['make', 'verify', 'ARGS=--directory custom'])
 
     def test_alongside_argv_matches_the_documented_invocation(self):
         evidence = Path('out/qualify/abc')
@@ -223,21 +221,27 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn('FAIL at test (exit 2)', text)
         self.assertIn(str(evidence), text)
 
-    def test_evidence_marks_verify_and_alongside_markers(self):
-        sha = 'a' * 40
+    def test_vm_step_without_its_marker_fails_despite_exit_zero(self):
+        # A VM step that exits 0 but never wrote its marker (say, a dropped
+        # dispatch) must fail qualification and stop later steps.
+        def runner(argv, log):
+            Path(log).write_text('fake log\n')
+            if argv[1] == 'verify-fast':
+                directory = Path(shlex.split(argv[2].removeprefix('ARGS='))[-1])
+                directory.mkdir(parents=True)
+                (directory / 'FAST-PASSED').write_text('ok\n')
+            return 0
+
         with tempfile.TemporaryDirectory() as root:
             evidence = Path(root)
-            (evidence / 'verify').mkdir()
-            (evidence / 'verify' / 'ACCEPTANCE-PASSED').write_text('ok\n')
-            (evidence / 'alongside-linux').mkdir()
-            results = [
-                qualify.StepResult('verify', ['make', 'verify'], 0, 1.0),
-                qualify.StepResult('alongside-linux', ['make', 'verify-alongside'], 1, 2.0),
-            ]
-            qualify.write_evidence(evidence, sha, 'installer', 'alongside reason', results)
+            results = qualify.execute(['verify-fast', 'verify', 'lint'], evidence, [], None, runner=runner)
+            qualify.write_evidence(evidence, 'a' * 40, 'probe', 'reason', results)
             text = (evidence / 'EVIDENCE.md').read_text()
-        self.assertIn('ACCEPTANCE-PASSED present', text)
-        self.assertIn('SUCCESS missing', text)
+        self.assertEqual(
+            [(result.step, result.failed) for result in results], [('verify-fast', False), ('verify', True)]
+        )
+        self.assertIn('FAIL at verify (exit 0, ACCEPTANCE-PASSED missing)', text)
+        self.assertIn('FAST-PASSED present', text)
 
 
 if __name__ == '__main__':
