@@ -1,5 +1,6 @@
 """Desktop acceptance behavior."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -142,6 +143,46 @@ def desktop_menu():
     user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
     wait_until('Second press closed the desktop menu', lambda: not menu_processes(), timeout=15)
     record('desktop-menu', {'bind': 'Mod+Alt+Space', 'opens': True, 'second_press_closes': True})
+
+
+def boot_state():
+    """Hash what a firmware update would stage: every ESP path and every EFI variable."""
+    state = {}
+    for root in (Path('/boot'), Path('/sys/firmware/efi/efivars')):
+        for path in sorted(root.rglob('*')):
+            state[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else 'directory'
+    return state
+
+
+def firmware_check():
+    # Checking must not stage anything: fwupd writes the ESP and EFI variables
+    # only after the user accepts an update in fwupdmgr's prompt.
+    before = boot_state()
+    devices = json.loads(user_command('fwupdmgr', 'get-devices', '--json', capture=True).stdout)['Devices']
+    # Without network the flow must say so and stop, not hang or report success.
+    # fwupdmgr downloads metadata itself, so a new network namespace cuts it off.
+    offline = subprocess.run(
+        ['unshare', '--net', 'runuser', '-u', 'tester', '--', 'arch-niri-dux-update-firmware'],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    print(offline.stdout, flush=True)
+    assert offline.returncode not in (0, 2), offline.returncode
+    after = boot_state()
+    changed = sorted(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
+    assert not changed, changed
+    record(
+        'firmware-check',
+        {
+            'devices': sorted(device.get('Name', '?') for device in devices),
+            'offline_refresh_exit': offline.returncode,
+            'boot_paths_unchanged': len(after),
+        },
+    )
 
 
 def desktop():
@@ -602,6 +643,7 @@ if __name__ == '__main__':
             'desktop': desktop,
             'niri-overrides': niri_overrides,
             'desktop-menu': desktop_menu,
+            'firmware-check': firmware_check,
             'greeter': greeter,
             'fonts': fonts,
             'dux-components': dux_components,

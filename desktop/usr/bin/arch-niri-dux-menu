@@ -50,7 +50,7 @@ main_menu() {
         Toggle) toggle_menu ;;
         Style) style_menu ;;
         Setup) setup_menu ;;
-        Update) ipc settings openWith updater ;;
+        Update) update_menu ;;
         About) ipc settings openWith about ;;
         System) ipc powermenu open ;;
         *) ;;
@@ -100,6 +100,16 @@ toggle_menu() {
         'Do not disturb') ipc notifications toggleDoNotDisturb ;;
         'Stay awake') ipc inhibit toggle ;;
         'Dark mode') ipc theme toggle ;;
+        *) main_menu ;;
+    esac
+}
+
+# Firmware runs in a terminal because fwupdmgr asks before each update.
+update_menu() {
+    menu Update system_update 'Packages|system_update' 'Firmware|memory'
+    case ${REPLY} in
+        Packages) ipc settings openWith updater ;;
+        Firmware) setsid -f xdg-terminal-exec arch-niri-dux-update-firmware >/dev/null 2>&1 ;;
         *) main_menu ;;
     esac
 }
