@@ -11,7 +11,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 # Python sources without a .py suffix that ruff also checks (see the lint-in-dev recipe in the Makefile).
-EXTRA_SOURCES = ('desktop/usr/bin/arch-niri-dux-keyring-recover',)
+EXTRA_SOURCES = ('desktop/usr/bin/arch-niri-dux-keyring-recover', 'desktop/usr/bin/arch-niri-dux-launch-or-focus')
 BROAD_EXCEPTIONS = ('Exception', 'BaseException')
 PROBES = Path('tools/verification/probes')
 

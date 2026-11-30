@@ -1,0 +1,49 @@
+#!/usr/bin/python3
+"""Focus the default application for a MIME type, or launch it if it has no window.
+
+Niri has no launch-or-focus action (Omarchy's omarchy-launch-or-focus does
+this for Hyprland). Binds pass a MIME type rather than an app so the chord
+follows the user's default, e.g. x-scheme-handler/https for the browser.
+"""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def app_ids(desktop_id):
+    """Window app-ids the entry's windows may carry, lower-cased."""
+    ids = {desktop_id.removesuffix('.desktop').lower()}
+    home = os.environ.get('XDG_DATA_HOME') or str(Path.home() / '.local/share')
+    dirs = [home, *(os.environ.get('XDG_DATA_DIRS') or '/usr/local/share:/usr/share').split(':')]
+    entry = next((path for d in dirs if (path := Path(d, 'applications', desktop_id)).is_file()), None)
+    if entry is not None:
+        for line in entry.read_text(errors='replace').splitlines():
+            # Browsers whose app-id differs from the entry name declare it here.
+            if line.startswith('StartupWMClass='):
+                ids.add(line.partition('=')[2].strip().lower())
+                break
+    return ids
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit('usage: arch-niri-dux-launch-or-focus MIME-TYPE')
+    query = subprocess.run(['xdg-mime', 'query', 'default', sys.argv[1]], stdout=subprocess.PIPE, text=True, check=True)
+    desktop_id = query.stdout.strip()
+    if not desktop_id:
+        sys.exit(f'arch-niri-dux-launch-or-focus: no default application for {sys.argv[1]}')
+    ids = app_ids(desktop_id)
+    listed = subprocess.run(['niri', 'msg', '--json', 'windows'], stdout=subprocess.PIPE, text=True, check=True)
+    matches = [window for window in json.loads(listed.stdout) if (window.get('app_id') or '').lower() in ids]
+    if matches:
+        # With several windows, return to the one used last, as Alt+Tab would.
+        window = max(matches, key=lambda w: tuple((w.get('focus_timestamp') or {}).values()))
+        os.execvp('niri', ['niri', 'msg', 'action', 'focus-window', '--id', str(window['id'])])
+    os.execvp('gtk-launch', ['gtk-launch', desktop_id])
+
+
+if __name__ == '__main__':
+    main()
