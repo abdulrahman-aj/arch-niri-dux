@@ -5,7 +5,8 @@ vendored verbatim from the dux-shell release matching the pinned dux-shell.
 `make lock` refreshes these files with the archive date. The upstream license
 is included. No personal dotfiles are used.
 
-The `arch-niri-dux` package owns shared system configuration. The installer
+The `arch-niri-dux-common` package owns shared system configuration; `arch-niri-dux`
+(Niri) and `arch-niri-dux-hyprland` own each compositor's files. The installer
 applies vendor presets; new accounts seed from `/etc/skel` via `useradd -m`.
 Package upgrades never touch home directories. Changing a service preset
 requires an explicit migration for existing systems

@@ -44,6 +44,7 @@ package_arch-niri-dux() {
         -t "$pkgdir/etc/nvidia/nvidia-application-profiles-rc.d/"
     # Originals remain pinned source inputs; sessions load the generated files.
     rm "$pkgdir/usr/share/arch-niri-dux/niri/config.kdl" "$pkgdir/usr/share/arch-niri-dux/niri/dms/binds.kdl"
+    install -Dm644 "$share/DUX-LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname/"
 }
 
 package_arch-niri-dux-hyprland() {
@@ -60,6 +61,7 @@ package_arch-niri-dux-hyprland() {
     install -Dm644 "$srcdir/desktop/etc/xdg/xdg-desktop-portal/hyprland-portals.conf" \
         -t "$pkgdir/etc/xdg/xdg-desktop-portal/"
     rm "$pkgdir/usr/share/arch-niri-dux/hypr/hyprland.lua" "$pkgdir/usr/share/arch-niri-dux/hypr/dms/binds.lua"
+    install -Dm644 "$share/DUX-LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname/"
 }
 
 package_arch-niri-dux-common() {
@@ -106,8 +108,6 @@ package_arch-niri-dux-common() {
         "$pkgdir/usr/lib/arch-niri-dux/initialize-application-themes" \
         "$pkgdir/usr/lib/arch-niri-dux/lid-close" \
         "$pkgdir/usr/lib/arch-niri-dux/greeter"
-    install -Dm644 "$srcdir/desktop/usr/share/arch-niri-dux/DUX-LICENSE" \
-        "$pkgdir/usr/share/licenses/$pkgname/DUX-LICENSE"
     rm "$pkgdir/usr/share/arch-niri-dux/DUX-LICENSE"
 }
 
