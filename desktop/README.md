@@ -42,6 +42,16 @@ New accounts rank these rows above Dux's Settings results
 (`config.d/00-arch-niri-dux-menu-search.json`), so Enter runs the row;
 existing accounts enable "Desktop Menu" in Settings › Plugins.
 
+Mod+Ctrl+E (or Capture › Pick an emoji) opens the launcher on the emoji
+plugin (`:e`). Enter copies the pick; Shift+Enter pastes it into the focused
+window. New accounts enable the plugin and keep emoji out of ordinary launcher
+searches; existing accounts enable "Emoji & Unicode Launcher" in Settings ›
+Plugins. `dms-plugins/emojiLauncher` is devnullvoid/dms-emoji-launcher 1.7.4
+(commit `cd7bbba`, MIT) from Dux's plugin registry, vendored so the ISO ships
+it offline: its runtime files verbatim, without the upstream data/, scripts/,
+tests/, README and screenshot. Dux counts it as an installed system plugin,
+so its updates come with this package, not the registry.
+
 ## Applications and session defaults
 
 Fresh users get Papers (PDF), Loupe (images), Text Editor, Celluloid (video),

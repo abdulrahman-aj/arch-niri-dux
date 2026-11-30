@@ -4,5 +4,8 @@
   },
   "archNiriDuxMenu": {
     "enabled": true
+  },
+  "emojiLauncher": {
+    "enabled": true
   }
 }

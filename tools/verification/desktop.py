@@ -27,6 +27,7 @@ def verify(vm, passed):
     probe(vm, 'desktop', 'account-seeded', timeout=180)
     passed('New account receives the seeded desktop defaults')
     verify_menu_search(vm, passed)
+    verify_emoji(vm, passed)
 
 
 def wait_for_screen(vm, name, phrase, timeout=20):
@@ -65,3 +66,18 @@ def verify_lock(vm, passed):
         timeout=60,
     )
     passed('Screen lock and password unlock')
+
+
+def verify_emoji(vm, passed):
+    # Omarchy's chord opens the launcher on the emoji plugin; Enter copies.
+    probe(vm, 'desktop', 'emoji-start')
+    vm.chord('meta_l', 'ctrl', 'e')
+    time.sleep(1)
+    # "grinning" alone ranks a cat first; the full name ranks this face first.
+    vm.type_graphical('grinning')
+    vm.chord('spc')
+    vm.type_graphical('face')
+    wait_for_screen(vm, '02-emoji-search', 'grinning face')
+    vm.chord('ret')
+    probe(vm, 'desktop', 'emoji-copied', timeout=60)
+    passed('Mod+Ctrl+E emoji search copies the picked emoji to the clipboard')
