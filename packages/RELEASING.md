@@ -61,8 +61,8 @@ Use the database from the same build as the ISO. The rehearsal provisions the IS
 
 ## Authorize and distribute an ISO
 
-Before each release, update the README verification section to name its intended
-ISO version and check its public certificate link and digest. Package releases
+Before each release, update [INSTALL.md](../INSTALL.md) (the current release, the ISO
+file name in the download and check steps, the NVIDIA note) and check its public certificate link and digest. Package releases
 are immutable: nothing can be added to a release after publication, including
 ISO checksums. The signature travels with the ISO instead.
 
@@ -117,7 +117,7 @@ gh run download RUN_ID --name iso-checksums-v0.3.0-2-1 --dir out/iso-distributio
 Keep `SHA256SUMS` and `SHA256SUMS.sig` beside the canonical ISO and share all three
 together through Google Drive, USB or another chosen host. Archive them yourself;
 the Actions artifact is temporary. Friends obtain the public key from `keys/`
-in this repository and use the trusted README verification instructions.
+in this repository and use the trusted verification instructions in [INSTALL.md](../INSTALL.md#2-check-the-download).
 Canonical ISO filenames omit `pkgrel`, so keep each tag's metadata separate and
 tell friends which release to use. Do not silently substitute a different ISO
 for an already distributed authorization.
