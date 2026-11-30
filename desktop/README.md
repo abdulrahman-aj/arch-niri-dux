@@ -50,8 +50,9 @@ searches; existing accounts enable "Emoji & Unicode Launcher" in Settings ›
 Plugins. `dms-plugins/emojiLauncher` is devnullvoid/dms-emoji-launcher 1.7.4
 (commit `cd7bbba`, MIT) from Dux's plugin registry, vendored so the ISO ships
 it offline: its runtime files verbatim, without the upstream data/, scripts/,
-tests/, README and screenshot. Dux counts it as an installed system plugin,
-so its updates come with this package, not the registry.
+tests/, README, AGENTS.md, .github/ and screenshot. Dux counts it as an
+installed system plugin, so its updates come with this package, not the
+registry.
 
 ## Applications and session defaults
 

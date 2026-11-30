@@ -172,7 +172,7 @@ def emoji_start():
 
 def emoji_copied():
     wait_until('Emoji pick reached the clipboard', lambda: clipboard() == '\N{GRINNING FACE}', timeout=15)
-    record('emoji-picker', {'chord': 'Mod+Ctrl+E', 'query': 'grinning', 'clipboard': clipboard()})
+    record('emoji-picker', {'chord': 'Mod+Ctrl+E', 'query': 'grinning face', 'clipboard': clipboard()})
 
 
 def desktop():
