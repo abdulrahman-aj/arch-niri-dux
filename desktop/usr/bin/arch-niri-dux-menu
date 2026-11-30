@@ -7,7 +7,8 @@
 # launcher plugin that makes them searchable (archNiriDuxMenu).
 set -u
 
-# Every row, in menu order: "menu|label|material icon|command|status command".
+# Every row, in menu order: "menu|label|material icon|command|status command",
+# split on | (so no field may contain one).
 # An empty menu is the top level. A row with no command opens the submenu named
 # by its label. A status command marks a toggle row on (see is_on). Both the
 # menu and `--list` read this table, so a row added here is searchable too.

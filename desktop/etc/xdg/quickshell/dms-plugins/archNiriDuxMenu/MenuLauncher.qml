@@ -6,7 +6,8 @@ import Quickshell.Io
 // live on/off state come from `arch-niri-dux-menu --list`, which reads the
 // table the menu itself draws, so a new menu row is searchable with no edit
 // here. Dux lists these results under any query of two or more characters;
-// the ">" trigger lists them alone.
+// the ">" trigger lists them alone. New accounts rank them above Dux's
+// Settings results (launcherPluginOrder in config.d), so Enter runs the row.
 Item {
     id: root
 
@@ -42,6 +43,9 @@ Item {
             const text = (row.menu + " " + row.label).toLowerCase();
             return words.every(word => text.includes(word));
         }).map(row => ({
+            // Not the name: the check mark would change it, and Dux keeps
+            // the selection on a refreshed list by id.
+            id: row.menu + "/" + row.label,
             name: row.on ? row.label + "  ✓" : row.label,
             icon: "material:" + row.icon,
             comment: ["Desktop menu", row.menu].filter(part => part).join(" › "),

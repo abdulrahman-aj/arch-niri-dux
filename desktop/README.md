@@ -38,6 +38,9 @@ The rows live in one table in that script. The `archNiriDuxMenu` launcher
 plugin lists the table's runnable rows (`arch-niri-dux-menu --list`, with live
 toggle state), so typing a row's name in the launcher (Mod+Space) finds it, or
 `>` lists them all, and a new menu row is searchable with no second edit.
+New accounts rank these rows above Dux's Settings results
+(`config.d/00-arch-niri-dux-menu-search.json`), so Enter runs the row;
+existing accounts enable "Desktop Menu" in Settings › Plugins.
 
 ## Applications and session defaults
 

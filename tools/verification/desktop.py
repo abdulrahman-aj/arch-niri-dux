@@ -47,11 +47,11 @@ def verify_menu_search(vm, passed):
     probe(vm, 'desktop', 'menu-search-start')
     vm.chord('meta_l', 'spc')
     time.sleep(1)
-    vm.type_graphical('night')
-    wait_for_screen(vm, '02-menu-search', 'night light')
+    vm.type_graphical('disturb')
+    wait_for_screen(vm, '02-menu-search', 'do not disturb')
     vm.chord('ret')
     probe(vm, 'desktop', 'menu-search-ran', timeout=60)
-    passed('Launcher search finds the desktop menu Night light row and runs it')
+    passed('Launcher search finds the desktop menu Do not disturb row and Enter runs it')
 
 
 def verify_lock(vm, passed):

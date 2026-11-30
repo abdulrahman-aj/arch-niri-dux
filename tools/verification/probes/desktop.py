@@ -144,21 +144,21 @@ def desktop_menu():
     record('desktop-menu', {'bind': 'Mod+Alt+Space', 'opens': True, 'second_press_closes': True})
 
 
-def night_light_on():
-    return user_command('dms', 'ipc', 'call', 'night', 'status', capture=True).stdout.strip().lower() == 'true'
+def do_not_disturb():
+    return user_command('dms', 'ipc', 'call', 'notifications', 'getDoNotDisturb', capture=True).stdout.strip() == 'true'
 
 
 def menu_search_start():
-    record('menu-search', {'night_light_before': night_light_on()})
+    record('menu-search', {'do_not_disturb_before': do_not_disturb()})
 
 
 def menu_search_ran():
-    before = json.loads(Path('/run/verify/menu-search.json').read_text())['night_light_before']
-    wait_until('Launcher result toggled night light', lambda: night_light_on() != before, timeout=15)
+    before = json.loads(Path('/run/verify/menu-search.json').read_text())['do_not_disturb_before']
+    wait_until('Launcher result toggled Do not disturb', lambda: do_not_disturb() != before, timeout=15)
     # Leave the desktop as the stage found it.
-    user_command('dms', 'ipc', 'call', 'night', 'toggle')
-    wait_until('Night light restored', lambda: night_light_on() == before, timeout=15)
-    record('menu-search', {'night_light_before': before, 'toggled_from_launcher': True})
+    user_command('dms', 'ipc', 'call', 'notifications', 'toggleDoNotDisturb')
+    wait_until('Do not disturb restored', lambda: do_not_disturb() == before, timeout=15)
+    record('menu-search', {'do_not_disturb_before': before, 'toggled_from_launcher': True})
 
 
 def desktop():
