@@ -40,7 +40,12 @@ def prepare_source(root, workspace, epoch):
         root / 'packages/omarchy-pin.json',
         root / 'packages/dux-apps-recipes.json',
     ]
-    sources.extend(sorted((root / 'desktop').rglob('*')))
+    # Python caches are the only ignored files that can appear under desktop/
+    # (.gitignore). Left in a long-lived checkout, they reached the package and
+    # changed its source hash, so a clean checkout no longer matched the ISO.
+    sources.extend(
+        sorted(path for path in (root / 'desktop').rglob('*') if '__pycache__' not in path.relative_to(root).parts)
+    )
     signing_key = root / 'keys/integration-signing.gpg'
     if signing_key.is_file():
         fingerprint = (root / 'keys/integration-signing.fingerprint').read_text().strip()
