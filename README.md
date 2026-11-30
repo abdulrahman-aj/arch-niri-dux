@@ -1,39 +1,43 @@
 # arch-niri-dux
 
-arch-niri-dux (Arch + Niri + Dux) is a USB installer that puts Arch Linux, the Niri window manager and the Dux desktop
-shell on your computer, encrypted and with snapshots, without needing a network connection.
+A USB installer for a ready-to-use Arch Linux desktop: the [Niri](https://github.com/YaLTeR/niri) window manager with
+the [Dux](https://github.com/duxlabs-dev) shell, installed offline onto an encrypted disk, with a snapshot before every
+update and releases that are tested before they reach you.
 
-![The Dux desktop on Niri in dark mode](docs/screenshots/desktop-dark.png)
+![The desktop in dark mode](docs/screenshots/desktop-dark.png)
 
-[Niri](https://github.com/YaLTeR/niri) is a scrollable tiling window manager: windows open side by side in a strip
-that you scroll through. [Dux](https://github.com/duxlabs-dev) is the desktop shell on top: the bar, launcher,
-settings, notifications, lock screen and login screen. This project doesn't modify either. It picks the defaults,
-connects the pieces, tests every release in a virtual machine and keeps installed machines working through updates.
+## Why not install Niri and Dux on Arch yourself?
 
-## What you get
+You can. This project is the work you would otherwise do by hand, and keep redoing after updates:
 
-- A complete desktop installed from the USB stick. No internet connection is needed during installation.
-- The whole system on an encrypted disk. You type the disk passphrase at a graphical prompt when the computer starts.
-- A graphical login screen that starts Niri and unlocks your saved passwords (GNOME Keyring), so browsers don't
-  ask for a second password.
-- Apps that open the right files: Papers for PDFs, Loupe for images, Celluloid for video, Decibels for audio,
-  Chromium for links and Dux Files for folders.
-- One light and dark switch in Dux that also changes GTK apps, Qt apps and Chromium.
-- A snapshot before every package change. If an update breaks something, start the previous snapshot from the boot
-  menu and restore it. Your home folder isn't rolled back.
-- An update button next to the clock that appears when a new arch-niri-dux release is out.
-- Laptop lid handling: closing the lid suspends when undocked and keeps running on an external display when
-  docked. The screen locks before suspend and after 10 idle minutes.
-- A firewall that blocks unsolicited incoming connections and still lets printer discovery, `.local` names and
-  Tailscale work.
-- Optional dual boot: the installer can use free space next to Windows or another Linux and keep it in the boot menu.
+- **Offline install.** The USB stick carries every package, so the whole desktop installs without a network.
+- **Encrypted by default.** The system lives on an encrypted disk, unlocked at a graphical prompt when the computer
+  starts.
+- **Undo for updates.** A snapshot is taken before every package change. If an update breaks something, start the
+  previous snapshot from the boot menu and restore it. Your home folder isn't rolled back.
+- **Tested releases.** Every release installs and runs through a full set of automated checks in a virtual machine
+  (boot, login, apps, suspend, updates, snapshot restore) before it's published, and its packages are signed.
+- **An update button** next to the clock when a new arch-niri-dux release is out.
+- **Dual boot.** The installer can use free space next to Windows or another Linux and keep it in the boot menu.
+- **The pieces wired together:**
+  - The login screen unlocks your saved passwords (GNOME Keyring), so browsers don't ask for a second password.
+  - Files open in sensible apps: Papers for PDFs, Loupe for images, Celluloid for video, Decibels for audio, Chromium
+    for links and Dux Files for folders.
+  - One light and dark switch that also changes GTK apps, Qt apps and Chromium.
+  - Laptop lid handling: closing the lid suspends when undocked and keeps running on an external display when docked.
+    The screen locks before suspend and after 10 idle minutes.
+  - A firewall that blocks unsolicited incoming connections and still lets printer discovery, `.local` names and
+    Tailscale work.
+
+Niri and Dux are used as their authors ship them. This project picks the defaults, connects them to the rest of the
+system and keeps installed machines working through updates.
 
 | | |
 | --- | --- |
-| ![Light mode](docs/screenshots/desktop-light.png) | ![The launcher](docs/screenshots/launcher.png) |
-| Light mode | The launcher (Super+Space) |
-| ![The installer's review screen](docs/screenshots/installer.png) | ![The unlock prompt](docs/screenshots/unlock.png) |
-| The installer's review screen | Unlocking the disk at startup |
+| ![Choosing how to use the disk](docs/screenshots/installer-storage.png) | ![The installer's review screen](docs/screenshots/installer.png) |
+| Choosing how to use the disk | The review screen before anything is written |
+| ![The unlock prompt](docs/screenshots/unlock.png) | ![Light mode](docs/screenshots/desktop-light.png) |
+| Unlocking the disk at startup | Light mode |
 
 ## Requirements
 
@@ -57,28 +61,18 @@ The [install guide](INSTALL.md) walks through each step.
 
 ## First steps
 
-The Super key is the Windows key on most keyboards.
+The Super key is the Windows key on most keyboards. Super+Space opens the launcher, Super+Return a terminal, and
+Super+Shift+/ lists every keyboard shortcut. Connect to Wi-Fi from the network icon in the bar.
 
-| Keys | Action |
-| --- | --- |
-| Super+Space | Open the launcher |
-| Super+Return | Open a terminal |
-| Super+Comma | Open Dux Settings |
-| Super+Shift+/ | Show all keyboard shortcuts |
-| Super+Left, Super+Right | Move between windows |
-| Super+Q | Close the window |
-| Super+Alt+L | Lock the screen |
+How to use the desktop itself is covered by its authors: the [Niri wiki](https://github.com/YaLTeR/niri/wiki) for
+windows and workspaces, and [Dux](https://github.com/duxlabs-dev) for the bar, launcher and settings.
 
-Connect to Wi-Fi from the network icon in the bar. Change the wallpaper, light or dark mode, the bar and the
-keyboard shortcuts in Dux Settings.
+What's specific to arch-niri-dux:
 
-If you chose swap during installation, hibernate with `systemctl hibernate`.
-
-Apps come from the Arch repositories. Search with `pacman -Ss <name>` and install with `sudo pacman -S <package>`. No
-Flatpak or AUR helper comes preinstalled; you can add either yourself.
-
-To change a Niri setting, put it in `~/.config/niri/overrides.kdl`. That file and your Dux Settings choices survive
-updates.
+- Apps come from the Arch repositories. Search with `pacman -Ss <name>` and install with `sudo pacman -S <package>`.
+  No Flatpak or AUR helper comes preinstalled; you can add either yourself.
+- To change a Niri setting, put it in `~/.config/niri/overrides.kdl`. That file and your Dux settings survive updates.
+- If you chose swap during installation, hibernate with `systemctl hibernate`.
 
 ## Updates
 
