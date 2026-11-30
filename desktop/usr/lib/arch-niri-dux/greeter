@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # The greeter runs on Niri when it is installed, otherwise on Hyprland. Either
 # way it lists every session in /usr/share/wayland-sessions.
+# It ignores TryExec, so it would offer Hyprland's uwsm session without uwsm;
+# a Hidden entry earlier in XDG_DATA_DIRS shadows it.
+export XDG_DATA_DIRS=/usr/share/arch-niri-dux/greeter:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
 if command -v niri >/dev/null; then
     exec dms-greeter --command niri
 fi
