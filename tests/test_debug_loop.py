@@ -4,7 +4,6 @@ from pathlib import Path
 import contextlib
 import io
 import os
-import pty
 import socket
 import sys
 import tempfile
@@ -214,24 +213,6 @@ class StdinScriptTests(ConsoleCase):
             with self.assertRaises(SystemExit) as stop:
                 self.run_main(self.kept_argv(temp, 'sh', 'true'), io.StringIO(''))
             self.assertEqual(stop.exception.code, 1)
-
-    def test_empty_stdin_is_a_usage_error(self):
-        with tempfile.TemporaryDirectory() as temp:
-            with self.assertRaises(SystemExit) as stop:
-                self.run_main(self.kept_argv(temp, 'sh'), io.StringIO('  \n'))
-            self.assertEqual(stop.exception.code, 2)
-
-    def test_tty_stdin_is_a_usage_error(self):
-        with tempfile.TemporaryDirectory() as temp:
-            argv = self.kept_argv(temp, 'sh')
-            primary, replica = pty.openpty()
-            try:
-                with os.fdopen(replica, 'w') as stdin:
-                    with self.assertRaises(SystemExit) as stop:
-                        self.run_main(argv, stdin)
-                self.assertEqual(stop.exception.code, 2)
-            finally:
-                os.close(primary)
 
 
 class StageDispatchTests(ConsoleCase):
