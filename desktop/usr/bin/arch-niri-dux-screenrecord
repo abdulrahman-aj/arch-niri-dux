@@ -1,0 +1,76 @@
+#!/bin/bash
+# Start or stop a screen recording, after Omarchy's omarchy-capture-screenrecording.
+# Usage: arch-niri-dux-screenrecord [screen|region] [audio]   start (or stop if running)
+#        arch-niri-dux-screenrecord stop | status
+#
+# gpu-screen-recorder captures through KMS (its package grants gsr-kms-server
+# cap_sys_admin), so no portal dialog interrupts the start. It encodes on the
+# GPU and falls back to the CPU where there is no hardware encoder, as in VMs.
+# Dux's region picker supplies the geometry slurp gives Omarchy.
+set -u
+
+runtime=${XDG_RUNTIME_DIR:?}
+current=${runtime}/arch-niri-dux-screenrecord.file
+log=${runtime}/arch-niri-dux-screenrecord.log
+
+# comm is truncated to 15 characters.
+recording() { pgrep -u "${UID}" -x gpu-screen-reco >/dev/null; }
+
+stop() {
+    # SIGINT makes gpu-screen-recorder finish the MP4; other signals leave it unplayable.
+    pkill -INT -u "${UID}" -x gpu-screen-reco || return 0
+    local tries=0
+    while recording && ((tries++ < 50)); do sleep 0.1; done
+    local file
+    file=$(cat "${current}" 2>/dev/null) || file=''
+    rm -f "${current}"
+    if [[ -n ${file} && -s ${file} ]]; then
+        dms notify -a 'Screen recording' -i media-record 'Screen recording saved' "${file##*/}" --file "${file}"
+    else
+        dms notify -a 'Screen recording' -u critical 'Screen recording failed' "Details: ${log}"
+    fi
+}
+
+start() {
+    local mode=$1 audio=$2 target geometry dir file
+    case ${mode} in
+        region)
+            # Prints "X,Y WxH" in logical coordinates; Escape cancels.
+            geometry=$(dms screenshot region -g) || return 0
+            [[ ${geometry} =~ ^(-?[0-9]+),(-?[0-9]+)\ ([0-9]+)x([0-9]+)$ ]] || return 0
+            target="${BASH_REMATCH[3]}x${BASH_REMATCH[4]}+${BASH_REMATCH[1]}+${BASH_REMATCH[2]}"
+            ;;
+        *)
+            target=$(niri msg -j focused-output) || return 1
+            target=$(jq -r .name <<<"${target}")
+            ;;
+    esac
+
+    dir=$(xdg-user-dir VIDEOS 2>/dev/null) || dir=''
+    # xdg-user-dir answers $HOME when no Videos directory is configured.
+    [[ -n ${dir} && ${dir} != "${HOME}" ]] || dir=${HOME}/Videos
+    mkdir -p "${dir}"
+    file="${dir}/Screen recording $(date '+%Y-%m-%d %H-%M-%S').mp4"
+
+    local args=(-w "${target}" -f 60 -k auto -fallback-cpu-encoding yes -o "${file}")
+    # AAC rather than the default Opus: more players and upload sites accept it in MP4.
+    [[ ${audio} == audio ]] && args+=(-a 'default_output|default_input' -ac aac)
+    printf '%s\n' "${file}" >"${current}"
+    setsid -f gpu-screen-recorder "${args[@]}" >"${log}" 2>&1
+
+    # A recorder that cannot start exits within a moment; say so instead of
+    # leaving the user to find an empty file later.
+    sleep 1
+    if recording; then
+        dms notify -a 'Screen recording' -i media-record 'Recording' 'Press Shift+Print to stop.'
+    else
+        rm -f "${current}"
+        dms notify -a 'Screen recording' -u critical 'Screen recording failed' "Details: ${log}"
+    fi
+}
+
+case ${1:-screen} in
+    stop) stop ;;
+    status) recording ;;
+    *) if recording; then stop; else start "${1:-screen}" "${2:-}"; fi ;;
+esac
