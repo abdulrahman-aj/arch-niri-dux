@@ -104,7 +104,7 @@ serial/QMP sockets under `<evidence>/.sockets` and prints attach commands;
 the failed disk is still unlinked, so it can never become a fixture (QEMU
 holds the open file; the space frees at poweroff). Attach with
 `python3 -m tools.vm.console --directory <evidence> sh '<command>'`, rerun one
-reboot-free stage (`... stage <apps|browser|camera|desktop|dux_update|packages|pdf>`),
+reboot-free stage (`... stage <apps|browser|camera|capture|desktop|dux_update|packages|pdf>`),
 then `... poweroff`. Suspend and recovery reboot the guest, so they are
 rejected. On success `--keep` changes nothing.
 

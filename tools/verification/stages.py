@@ -1,7 +1,19 @@
 """Ordered acceptance stages and continuation policy."""
 
 import time
-from tools.verification import apps, boot, browser, camera, capture, desktop, dux_update, packages, pdf, recovery, suspend
+from tools.verification import (
+    apps,
+    boot,
+    browser,
+    camera,
+    capture,
+    desktop,
+    dux_update,
+    packages,
+    pdf,
+    recovery,
+    suspend,
+)
 from tools.verification.payload import probe
 
 
