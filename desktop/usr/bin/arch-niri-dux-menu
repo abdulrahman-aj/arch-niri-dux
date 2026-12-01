@@ -21,7 +21,7 @@ ROWS='
 |Toggle|toggle_on||
 |Style|palette||
 |Setup|tune||
-|Update|system_update|dms ipc call settings openWith updater|
+|Update|system_update||
 |About|info|dms ipc call settings openWith about|
 |System|power_settings_new|dms ipc call powermenu open|
 Learn|Keybindings|keyboard|dms ipc call keybinds open niri|
@@ -41,6 +41,8 @@ Toggle|Night light|nightlight|dms ipc call night toggle|dms ipc call night statu
 Toggle|Do not disturb|do_not_disturb_on|dms ipc call notifications toggleDoNotDisturb|dms ipc call notifications getDoNotDisturb
 Toggle|Stay awake|coffee|dms ipc call inhibit toggle|dms ipc call inhibit status
 Toggle|Dark mode|dark_mode|dms ipc call theme toggle|dms ipc call theme getMode
+Update|Packages|system_update|dms ipc call settings openWith updater|
+Update|Firmware|memory|setsid -f xdg-terminal-exec arch-niri-dux-update-firmware|
 Style|Wallpaper|wallpaper|dms ipc call dash open wallpaper|
 Style|Theme and colors|palette|dms ipc call settings openWith theme|
 Style|Bar|toolbar|dms ipc call settings openWith dankbar|
