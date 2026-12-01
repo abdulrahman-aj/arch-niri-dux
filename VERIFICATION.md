@@ -128,7 +128,12 @@ Without a qualifying fixture it stops; run `make verify` on a clean main checkou
 or pass `--fixture PATH` to override discovery. There is no fallback.
 `--directory` defaults to a fresh `out/fast-<timestamp>`; pass explicit
 paths to override either default. Keep `ACCEPTANCE-PASSED`,
-`install.json`, `inputs.json` and `OVMF_VARS.fd` next to the fixture disk. It checks ALPM
+`install.json`, `inputs.json` and `OVMF_VARS.fd` next to the fixture disk.
+The guest stays offline. When the new packages depend on something the
+fixture lacks, such as a package added to `packages/packages.target`, the
+host resolves it against the guest's pacman database, downloads it from the
+pinned archive date, checks digests and signatures like the ISO build, and
+installs it in the same transaction (`baseline-packages/`). It checks ALPM
 regeneration of the active Limine initramfs and boot menu without a manual
 rebuild, Niri validation, Dux shortcut editing/cheatsheet, enabled units and
 presets, greetd login, unlocked GNOME Keyring, loaded vendor systemd drop-ins

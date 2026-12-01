@@ -179,20 +179,17 @@ def dux_shell_version(extra_db):
     raise ValueError('Pinned archive date has no dux-shell')
 
 
-def pinned_closure(date, requested, required, workdir, cache_dir=None):
-    """Resolve requested names against the pinned date with pacman.
+def pinned_pacman(date, workdir, cache_dir=None):
+    """Write pacman's config and the pinned sync databases under workdir.
 
-    Returns the pacman command prefix, for downloading into cache_dir, and the
-    closure entries with each database's SHA256 and detached signature.
-    `required` names must appear verbatim; provisions and soname deps from the
-    Omarchy pin resolve to real package names, so callers check only their
-    direct list.
+    Returns the pacman command prefix and each database package's desc fields
+    by filename. The caller provides workdir/db/local.
     """
     config = workdir / 'pacman.conf'
     # The mirror is only a faster transport: the sync databases are still
     # written directly from the archive date (fetch_url below, never through
     # pacman's Server list), pacman checks each file against the database
-    # SHA256, and fetch() re-checks the digest and the gpgv signature. Pacman
+    # SHA256, and callers re-check the digest and the gpgv signature. Pacman
     # tries servers in order and moves on after a 404, so packages that changed
     # since the pinned date still fall back to the archive. ParallelDownloads
     # is explicit because pacman's default (man pacman.conf, v7.1) is serial.
@@ -201,29 +198,31 @@ def pinned_closure(date, requested, required, workdir, cache_dir=None):
         for repo in ARCH_REPOS
     )
     cache = f'CacheDir = {cache_dir}\n' if cache_dir else ''
-    # fetch checks every package with gpgv against the repository keyring,
+    # Callers check every package with gpgv against the repository keyring,
     # which is also the install keyring, so pacman's own check would only add
     # a dependency on the bootstrap ISO's keyring.
     config.write_text(f'[options]\nArchitecture = x86_64\nSigLevel = Never\nParallelDownloads = 5\n{cache}{sections}')
-    # An empty local database makes pacman print and download the whole
-    # closure instead of skipping what the live builder already installed.
     dbpath = workdir / 'db'
-    (dbpath / 'local').mkdir(parents=True)
-    (dbpath / 'sync').mkdir()
+    (dbpath / 'sync').mkdir(parents=True)
     # Writing the databases directly, like `pacman -Sy`, works without root.
-    for repo in ARCH_REPOS:
-        (dbpath / 'sync' / f'{repo}.db').write_bytes(fetch_url(f'{ARCHIVE}/{date}/{repo}/os/x86_64/{repo}.db'))
-    pacman = ['pacman', '--noconfirm', '--config', str(config), '--dbpath', str(dbpath)]
-    result = subprocess.check_output([*pacman, '-Sp', '--print-format', '%n|%v|%f|%r', *requested], text=True)
     metadata = {}
     for repo in ARCH_REPOS:
-        for fields in read_database(dbpath / 'sync' / f'{repo}.db'):
-            metadata[fields['FILENAME'][0]] = fields
+        database = dbpath / 'sync' / f'{repo}.db'
+        database.write_bytes(fetch_url(f'{ARCHIVE}/{date}/{repo}/os/x86_64/{repo}.db'))
+        metadata |= database_entries(database)
+    return ['pacman', '--noconfirm', '--config', str(config), '--dbpath', str(dbpath)], metadata
+
+
+def pinned_entries(date, metadata, printed):
+    """Return the archive packages in pacman's `%n|%v|%f|%r` output with their pinned digests."""
     entries = []
-    for line in result.splitlines():
+    for line in printed.splitlines():
         if line.count('|') != 3:
             continue
         name, version, filename, repo = line.split('|')
+        # Local package files print as repository "local".
+        if repo not in ARCH_REPOS:
+            continue
         fields = metadata[filename]
         entries.append(
             dict(
@@ -236,9 +235,69 @@ def pinned_closure(date, requested, required, workdir, cache_dir=None):
                 signature=fields['PGPSIG'][0],
             )
         )
+    return entries
+
+
+def pinned_closure(date, requested, required, workdir, cache_dir=None):
+    """Resolve requested names against the pinned date with pacman.
+
+    Returns the pacman command prefix, for downloading into cache_dir, and the
+    closure entries with each database's SHA256 and detached signature.
+    `required` names must appear verbatim; provisions and soname deps from the
+    Omarchy pin resolve to real package names, so callers check only their
+    direct list.
+    """
+    # An empty local database makes pacman print and download the whole
+    # closure instead of skipping what the live builder already installed.
+    (workdir / 'db' / 'local').mkdir(parents=True)
+    pacman, metadata = pinned_pacman(date, workdir, cache_dir)
+    result = subprocess.check_output([*pacman, '-Sp', '--print-format', '%n|%v|%f|%r', *requested], text=True)
+    entries = pinned_entries(date, metadata, result)
     if not set(required).issubset({e['name'] for e in entries}):
         raise ValueError('Incomplete resolution from the pinned archive date')
     return pacman, entries
+
+
+def fetch_additions(root, workdir, packages, dest, downloads, keyring):
+    """Fetch what installing local package files onto an existing system needs.
+
+    workdir/db/local is that system's pacman database. Returns the verified
+    pinned-archive packages placed in dest; usually none, and then no network
+    is used. Like fetch, every file must match the database digest and its
+    signature must verify against the repository keyring.
+    """
+    offline = workdir / 'offline.conf'
+    offline.write_text('[options]\nArchitecture = x86_64\n')
+    resolve = ['-Up', '--print-format', '%n|%v|%f|%r', *map(str, packages)]
+    base = ['pacman', '--noconfirm', '--dbpath', str(workdir / 'db')]
+    # Fetching the pinned databases costs ~12 s, so ask first whether the
+    # system already satisfies every dependency.
+    if subprocess.run([*base, '--config', str(offline), *resolve], capture_output=True, check=False).returncode == 0:
+        return []
+    date = archive_date(root)
+    dest.mkdir(parents=True, exist_ok=True)
+    downloads.mkdir(parents=True, exist_ok=True)
+    pacman, metadata = pinned_pacman(date, workdir)
+    result = subprocess.run([*pacman, *resolve], capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        # pacman names the unsatisfied dependency on stdout, the summary on stderr.
+        raise ValueError(
+            f'pacman cannot install these packages from the {date} Arch archive '
+            f'(Omarchy and Dux app packages are not resolved here):\n{result.stderr}{result.stdout}'.strip()
+        )
+    paths = []
+    # pacman -Sw needs root, so download the few files directly from the archive.
+    for entry in pinned_entries(date, metadata, result.stdout):
+        package = downloads / entry['filename']
+        if not cache_matches(package, entry['sha256']):
+            print('Downloading', entry['filename'], flush=True)
+            download(entry['url'], package, entry['sha256'])
+        signature = workdir / (entry['filename'] + '.sig')
+        signature.write_bytes(base64.b64decode(entry['signature'], validate=True))
+        verify_signature(keyring, signature, package)
+        place_verified(package, dest / entry['filename'])
+        paths.append(dest / entry['filename'])
+    return paths
 
 
 def vendor_desktop(root, tag, contents):
