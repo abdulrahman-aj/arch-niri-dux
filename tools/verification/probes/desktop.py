@@ -140,8 +140,20 @@ def keyboard_repeat():
             return None
 
     settings = wait_until('Dux keyboard settings loaded', loaded, timeout=60)
-    record('keyboard-repeat', settings)
     assert settings == expected, settings
+
+    # Dux loads settings and detects Niri asynchronously; check the values
+    # reached the input config Niri reads, not only Dux's memory.
+    def generated():
+        try:
+            text = Path('/home/tester/.config/niri/dms/input.kdl').read_text()
+        except FileNotFoundError:
+            return None
+        values = dict(re.findall(r'^\s*(repeat-delay|repeat-rate)\s+(\d+)', text, re.MULTILINE))
+        return values if values == {'repeat-delay': '250', 'repeat-rate': '40'} else None
+
+    niri = wait_until('Niri input config with the seeded repeat', generated, timeout=60)
+    record('keyboard-repeat', {'dux': settings, 'niri': niri})
 
 
 def desktop():
@@ -544,7 +556,7 @@ def account_seeded():
         session = home / '.local/state/dms/session.json'
         assert json.loads(session.read_text())['materialWallpapers']['']['shared']['preset'] == 'bloom'
         run('runuser', '-u', user, '--', 'niri', 'validate', '--config', str(home / '.config/niri/config.kdl'))
-        for name in ('00-arch-niri-dux-lock.json', '00-arch-niri-dux-updates.json'):
+        for name in ('00-arch-niri-dux-lock.json', '00-arch-niri-dux-updates.json', '00-arch-niri-dux-keyboard.json'):
             assert (home / '.config/dms/config.d' / name).is_file(), name
         plugin = json.loads((home / '.config/dms/plugin_settings.json').read_text())
         assert plugin.get('archNiriDuxRelease', {}).get('enabled') is True, plugin
