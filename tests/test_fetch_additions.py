@@ -65,13 +65,19 @@ class FetchAdditionsTests(unittest.TestCase):
         self.archive = self.base / 'archive'
         self.downloads = self.base / 'downloads'
         self.dest = self.base / 'dest'
-        # The fixture's installed system: bash only.
+        # The fixture's installed system: bash and an older baseline, whose
+        # files list pacman reads when it replaces the package.
         self.workdir = self.base / 'work'
-        local = self.workdir / 'db/local'
-        (local / 'bash-1-1').mkdir(parents=True)
-        (local / 'ALPM_DB_VERSION').write_text('9\n')
-        (local / 'bash-1-1/desc').write_text('%NAME%\nbash\n\n%VERSION%\n1-1\n\n%ARCH%\nany\n\n')
+        for name, version in (('bash', '1-1'), ('arch-niri-dux-baseline', '0-1')):
+            self.install(name, version)
+        (self.workdir / 'db/local/ALPM_DB_VERSION').write_text('9\n')
         self.built = package(self.base, 'arch-niri-dux-baseline', ['bash', 'zbar'])
+
+    def install(self, name, version):
+        entry = self.workdir / f'db/local/{name}-{version}'
+        entry.mkdir(parents=True)
+        (entry / 'desc').write_text(f'%NAME%\n{name}\n\n%VERSION%\n{version}\n\n%ARCH%\nany\n\n')
+        (entry / 'files').write_text('%FILES%\n\n')
 
     def publish(self, signer='trusted'):
         """Publish core, extra and multilib for DATE; zbar lives in extra."""
@@ -103,9 +109,7 @@ class FetchAdditionsTests(unittest.TestCase):
         self.assertTrue((self.downloads / paths[0].name).is_file())
 
     def test_satisfied_system_needs_no_archive(self):
-        local = self.workdir / 'db/local/zbar-1-1'
-        local.mkdir()
-        (local / 'desc').write_text('%NAME%\nzbar\n\n%VERSION%\n1-1\n\n%ARCH%\nany\n\n')
+        self.install('zbar', '1-1')
         # No archive is published: touching the network would fail.
         self.assertEqual(self.fetch(), [])
 

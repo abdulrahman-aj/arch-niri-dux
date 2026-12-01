@@ -100,7 +100,7 @@ def run_fixture(args, parser):
         # the pinned archive, signature-checked like the ISO build.
         vm.command(
             'mkdir /run/verify/fast-built; cp /tmp/fast/packages/*.pkg.tar.zst /run/verify/fast-built/; '
-            "tar -C /var/lib/pacman -cf /run/verify/pacman-local.tar --exclude='*/files' --exclude='*/mtree' local"
+            'tar -C /var/lib/pacman -cf /run/verify/pacman-local.tar local'
         )
         resolver = directory / 'pacman-resolve'
         (resolver / 'db').mkdir(parents=True)
