@@ -57,7 +57,10 @@ was downloaded. Builds reuse the shared verified download cache.
 `dux-apps/` contains reviewed recipes for Dux Greeter, Search, Calendar and Files.
 `dux-apps-recipes.json` pins every recipe file's hash, and builds refuse changed
 files. `tools/packages/dux_apps.py` builds them as an unprivileged user, and
-`makepkg` verifies every upstream source checksum. Integration releases sign and
+`makepkg` verifies every upstream source checksum. The build guest first places
+those sources in the shared verified download cache, keyed by checksum and
+retried on failure, so a warm cache builds without GitHub, which sometimes
+refuses release-asset downloads with HTTP 618. Integration releases sign and
 publish them in our repository, like our own packages. Installed systems never
 use the AUR.
 
