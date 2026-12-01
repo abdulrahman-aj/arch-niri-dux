@@ -51,8 +51,10 @@ Everforest, Kanagawa, Nord, Rosé Pine, Flexoki) already installed: Dux 2.1.2
 reads installed themes only from `~/.config/dms/themes/`, so skel seeds
 them there and they work offline. Pick one in Dux Settings › Theme & Colors
 under Browse. Each has a public-domain wallpaper of the same name in
-`/usr/share/backgrounds/arch-niri-dux/`, which you set in the Wallpaper
-browser. Picking a theme in Dux leaves the wallpaper unchanged.
+`/usr/share/backgrounds/arch-niri-dux/`. Picking a theme in Dux leaves the
+wallpaper unchanged; Style › Wallpaper opens on that folder for new accounts,
+because skel seeds Dux's last wallpaper folder in `~/.cache/dms/cache.json`
+(Dux 2.1.2 has no system default for it).
 Existing accounts can copy the themes from `/etc/skel/.config/dms/themes/`.
 Sources and licences are in `/usr/share/backgrounds/arch-niri-dux/CREDITS.md`.
 The theme files are our own mappings of the upstream palettes, not Dux
