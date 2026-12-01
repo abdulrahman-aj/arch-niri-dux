@@ -282,8 +282,8 @@ def fetch_additions(root, workdir, packages, dest, downloads, keyring):
     if result.returncode != 0:
         # pacman names the unsatisfied dependency on stdout, the summary on stderr.
         raise ValueError(
-            f'pacman cannot install these packages from the {date} Arch archive '
-            f'(Omarchy and Dux app packages are not resolved here):\n{result.stderr}{result.stdout}'.strip()
+            f'pacman cannot resolve installing these packages onto this system with the {date} '
+            f'Arch archive (Omarchy and Dux app packages are not resolved here):\n{result.stderr}{result.stdout}'.strip()
         )
     paths = []
     # pacman -Sw needs root, so download the few files directly from the archive.

@@ -5,6 +5,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import tempfile
 import time
 from tools.workspace.state import ROOT, downloads_root, own
 from tools.workspace.resources import disk_guard, kept_running, socket_guard
@@ -102,20 +103,21 @@ def run_fixture(args, parser):
             'mkdir /run/verify/fast-built; cp /tmp/fast/packages/*.pkg.tar.zst /run/verify/fast-built/; '
             'tar -C /var/lib/pacman -cf /run/verify/pacman-local.tar local'
         )
-        resolver = directory / 'pacman-resolve'
-        (resolver / 'db').mkdir(parents=True)
-        subprocess.run(['tar', '-C', str(resolver / 'db'), '-xf', str(directory / 'pacman-local.tar')], check=True)
-        (directory / 'pacman-local.tar').unlink()
-        additions = lock.fetch_additions(
-            ROOT,
-            resolver,
-            sorted((directory / 'fast-built').glob('*.pkg.tar.zst')),
-            directory / 'baseline-packages',
-            downloads_root(),
-            ROOT / 'keys/trusted-packagers.gpg',
-        )
-        shutil.rmtree(resolver)
-        shutil.rmtree(directory / 'fast-built')
+        built = sorted((directory / 'fast-built').glob('*.pkg.tar.zst'))
+        kernel = [directory / 'kernel.pkg.tar.zst'] if args.kernel_package else []
+        with tempfile.TemporaryDirectory(prefix='fast-resolve-') as resolver:
+            resolver = Path(resolver)
+            (resolver / 'db').mkdir()
+            subprocess.run(['tar', '-C', str(resolver / 'db'), '-xf', str(directory / 'pacman-local.tar')], check=True)
+            (directory / 'pacman-local.tar').unlink()
+            additions = lock.fetch_additions(
+                ROOT,
+                resolver,
+                built + kernel,
+                directory / 'baseline-packages',
+                downloads_root(),
+                ROOT / 'keys/trusted-packagers.gpg',
+            )
         probe(vm, 'policy', 'record-boot')
         extra = [f'/run/verify/baseline-packages/{path.name}' for path in additions]
         if args.kernel_package:
