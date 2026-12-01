@@ -5,11 +5,13 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import tempfile
 import time
-from tools.workspace.state import ROOT, own
+from tools.workspace.state import ROOT, downloads_root, own
 from tools.workspace.resources import disk_guard, kept_running, socket_guard
 from tools.workspace.fixtures import newest_accepted_fixture
 from tools.digest import digest
+from tools.packages import inputs as lock
 from tools.verification.evidence import Evidence
 from tools.verification import gate
 from tools.vm.control import VM
@@ -94,10 +96,34 @@ def run_fixture(args, parser):
             f'/tmp/fast/source /tmp/fast/build /tmp/fast/packages --epoch {shlex.quote(str(epoch))}',
             timeout=180,
         )
-        probe(vm, 'policy', 'record-boot')
-        kernel = [shlex.quote('/run/verify/kernel.pkg.tar.zst')] if args.kernel_package else []
+        # The offline guest lacks packages this change adds to the baseline. The
+        # host resolves them against the guest's database and fetches them from
+        # the pinned archive, signature-checked like the ISO build.
         vm.command(
-            f'pacman -U --noconfirm /tmp/fast/packages/*.pkg.tar.zst {shlex.join(kernel)}'
+            'mkdir /run/verify/fast-built; cp /tmp/fast/packages/*.pkg.tar.zst /run/verify/fast-built/; '
+            'tar -C /var/lib/pacman -cf /run/verify/pacman-local.tar local'
+        )
+        built = sorted((directory / 'fast-built').glob('*.pkg.tar.zst'))
+        kernel = [directory / 'kernel.pkg.tar.zst'] if args.kernel_package else []
+        with tempfile.TemporaryDirectory(prefix='fast-resolve-') as resolver:
+            resolver = Path(resolver)
+            (resolver / 'db').mkdir()
+            subprocess.run(['tar', '-C', str(resolver / 'db'), '-xf', str(directory / 'pacman-local.tar')], check=True)
+            (directory / 'pacman-local.tar').unlink()
+            additions = lock.fetch_additions(
+                ROOT,
+                resolver,
+                built + kernel,
+                directory / 'baseline-packages',
+                downloads_root(),
+                ROOT / 'keys/trusted-packagers.gpg',
+            )
+        probe(vm, 'policy', 'record-boot')
+        extra = [f'/run/verify/baseline-packages/{path.name}' for path in additions]
+        if args.kernel_package:
+            extra.append('/run/verify/kernel.pkg.tar.zst')
+        vm.command(
+            f'pacman -U --noconfirm /tmp/fast/packages/*.pkg.tar.zst {shlex.join(extra)}'
             ' >/run/verify/boot-policy-transaction.log 2>&1; '
             'cp /tmp/fast/packages/integration.manifest.json /run/verify/fast-packages.json',
             timeout=300,
