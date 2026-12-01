@@ -26,6 +26,8 @@ def verify(vm, passed):
     passed('Bloom material wallpaper is the fresh-user default and rendered')
     probe(vm, 'desktop', 'account-seeded', timeout=180)
     passed('New account receives the seeded desktop defaults')
+    probe(vm, 'desktop', 'bundled-themes', timeout=180)
+    passed('Dux lists the eight bundled themes offline for a new account')
     verify_menu_search(vm, passed)
     verify_emoji(vm, passed)
 
