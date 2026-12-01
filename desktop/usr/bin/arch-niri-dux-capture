@@ -1,0 +1,49 @@
+#!/bin/bash
+# Copy the text (OCR) or the QR code in a screen region, after Omarchy's
+# omarchy-capture-text and omarchy-capture-qr. Dux's region picker freezes the
+# screen and hands back the image, as hyprpicker, slurp and grim do there.
+# Usage: arch-niri-dux-capture text | qr
+set -u
+
+if [[ ${1:-} != text && ${1:-} != qr ]]; then
+    echo 'Usage: arch-niri-dux-capture text | qr' >&2
+    exit 2
+fi
+
+# -- because OCR text can start with a dash.
+notify() { dms notify -a 'Capture' -i "$1" -- "$2" "${3:-}"; }
+
+image=$(mktemp --tmpdir="${XDG_RUNTIME_DIR:?}" capture.XXXXXX.png) || exit 1
+trap 'rm -f "${image}"' EXIT
+# Escape cancels the pick and leaves the file empty.
+# With --stdout, dms neither saves a file nor touches the clipboard.
+dms screenshot region --stdout >"${image}" 2>/dev/null
+[[ -s ${image} ]] || exit 0
+
+case $1 in
+    text)
+        text=$(tesseract "${image}" stdout --oem 1 --psm 6 -l eng --dpi 300 -c preserve_interword_spaces=1 2>/dev/null)
+        # tesseract ends a page with a form feed; whitespace alone is nothing found.
+        if [[ -z ${text//[[:space:]]/} ]]; then
+            notify edit-find 'No text found' 'Try a larger region around the text.'
+            exit 1
+        fi
+        printf '%s' "${text}" | wl-copy
+        text=$(tr -s '[:space:]' ' ' <<<"${text}")
+        ((${#text} > 120)) && text="${text:0:120}…"
+        notify edit-copy 'Text copied' "${text}"
+        ;;
+    qr)
+        # QR only: with every symbology on, dense text can pass for a barcode.
+        if ! code=$(zbarimg -q --raw -Sdisable -Sqrcode.enable "${image}" 2>/dev/null) || [[ -z ${code} ]]; then
+            notify edit-find 'No QR code found' 'Select the whole code, including its quiet border.'
+            exit 1
+        fi
+        # QR codes often carry secrets, such as 2FA setup links, so the value
+        # stays out of the notification and is marked sensitive, which keeps
+        # it out of Dux's clipboard history.
+        printf '%s' "${code}" | wl-copy --sensitive
+        notify edit-copy 'QR code copied'
+        ;;
+    *) ;;
+esac

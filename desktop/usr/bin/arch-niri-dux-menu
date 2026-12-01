@@ -37,6 +37,8 @@ Capture|Screenshot screen|fullscreen|dms screenshot full|
 Capture|Record screen|videocam|arch-niri-dux-screenrecord screen|
 Capture|Record region|screen_record|arch-niri-dux-screenrecord region|
 Capture|Record screen with audio|mic|arch-niri-dux-screenrecord screen audio|
+Capture|Text from region|document_scanner|arch-niri-dux-capture text|
+Capture|Scan QR code|qr_code_scanner|arch-niri-dux-capture qr|
 Capture|Pick a color|colorize|dms ipc call color-picker toggle|
 Capture|Pick an emoji|emoji_emotions|dms ipc call spotlight openQuery ":e "|
 Toggle|Night light|nightlight|dms ipc call night toggle|dms ipc call night status

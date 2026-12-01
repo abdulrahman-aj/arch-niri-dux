@@ -1,7 +1,7 @@
 """Ordered acceptance stages and continuation policy."""
 
 import time
-from tools.verification import apps, boot, browser, camera, desktop, dux_update, packages, pdf, recovery, suspend
+from tools.verification import apps, boot, browser, camera, capture, desktop, dux_update, packages, pdf, recovery, suspend
 from tools.verification.payload import probe
 
 
@@ -61,6 +61,7 @@ def full_stages(args):
         ('desktop', desktop.verify),
         ('apps', apps.verify),
         ('packages', packages.verify),
+        ('capture', capture.verify),
         ('pdf', pdf.verify),
         ('camera', camera.verify),
         ('browser', browser.verify),

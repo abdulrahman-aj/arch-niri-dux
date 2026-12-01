@@ -107,3 +107,7 @@ dnsmasq
 i2c-tools
 qt6-imageformats
 gpu-screen-recorder
+# Pulls tesseract. Naming tesseract first lets pacman satisfy its tessdata
+# dependency with another language before it reaches English.
+tesseract-data-eng
+zbar
