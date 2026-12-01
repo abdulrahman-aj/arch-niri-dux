@@ -69,8 +69,13 @@ else
     # Persist on the builder disk, whose registered state is collected by GC.
     # Unlike the host 9p share, ext4 supports the unprivileged builder owner.
     install -d -o nobody -g nobody /build/dux-app-cache
-    runuser -u nobody -- python -m tools.packages.dux_apps /source \
-        /build/integration-work /build/integration-packages --cache /build/dux-app-cache
+    # Only root can write the host download cache, and makepkg needs writable
+    # SRCDEST directories, so hand the verified sources to the builder user.
+    rm -rf /build/dux-app-sources
+    python -m tools.packages.dux_apps fetch-sources /source /downloads/dux-app-sources /build/dux-app-sources
+    chown -R nobody:nobody /build/dux-app-sources
+    runuser -u nobody -- python -m tools.packages.dux_apps build /source \
+        /build/integration-work /build/integration-packages --cache /build/dux-app-cache --sources /build/dux-app-sources
     # Development builds have no release secret. Use a fresh build-only identity;
     # only its public key enters the development ISO.
     rm -rf /build/development-signing

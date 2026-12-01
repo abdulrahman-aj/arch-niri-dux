@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 
 from tools.digest import digest
+from tools.packages import inputs
 
 ARCH = 'x86_64'
 
@@ -39,6 +40,56 @@ def version_from_text(text, source='<srcinfo>'):
     ):
         raise ValueError(f'Expected a numeric pkgver/pkgrel without epoch: {source}')
     return f'{fields["pkgver"]}-{fields["pkgrel"]}'
+
+
+def srcinfo(text):
+    """Map each .SRCINFO key to its values in order (sources pair with checksums by index)."""
+    fields = {}
+    for key, value in re.findall(r'^\s*(\S+) = (.*)$', text, re.MULTILINE):
+        fields.setdefault(key, []).append(value)
+    return fields
+
+
+def remote_sources(source):
+    """Return (filename, url, sha256) for each download makepkg would make for this architecture."""
+    fields = srcinfo((source / '.SRCINFO').read_text())
+    result = []
+    for suffix in ('', f'_{ARCH}'):
+        sources, sums = fields.get('source' + suffix, []), fields.get('sha256sums' + suffix, [])
+        if len(sources) != len(sums):
+            raise ValueError(f'Every source needs a SHA-256 checksum: {source}')
+        for entry, checksum in zip(sources, sums, strict=True):
+            name, _, url = entry.rpartition('::')
+            if '://' not in url:
+                continue
+            name = name or url.rsplit('/', 1)[-1]
+            if Path(name).name != name or name.startswith('.'):
+                raise ValueError(f'Unsafe recipe source: {entry}')
+            if not re.fullmatch(r'[0-9a-f]{64}', checksum):
+                raise ValueError(f'Recipe source has no SHA-256 pin: {entry}')
+            result.append((name, url, checksum))
+    return result
+
+
+def fetch_sources(root, downloads, destination):
+    """Place each recipe's pinned downloads in destination/<recipe> for makepkg's SRCDEST.
+
+    GitHub's release-asset edge sometimes refuses a fresh signed redirect
+    (HTTP 618, jwt:expired). Downloads therefore go through the shared host
+    cache, keyed by their pinned digest, so a warm cache needs no network, and
+    a miss is retried with a fresh redirect. makepkg still checks every
+    checksum itself.
+    """
+    downloads.mkdir(parents=True, exist_ok=True)
+    for recipe, source, _ in recipes(root):
+        target = destination / recipe['name']
+        target.mkdir(parents=True, exist_ok=True)
+        for name, url, checksum in remote_sources(source):
+            cached = downloads / checksum
+            if not inputs.cache_matches(cached, checksum):
+                print('Downloading', url, flush=True)
+                inputs.download(url, cached, checksum)
+            inputs.place_verified(cached, target / name)
 
 
 def version(source):
@@ -100,7 +151,7 @@ def restore_cache(entry, package, recipe, source):
         return False
 
 
-def build(root, workspace, destination, cache=None):
+def build(root, workspace, destination, sources, cache=None):
     manifest_path = destination / 'integration.manifest.json'
     manifest = json.loads(manifest_path.read_text())
     config = workspace / 'makepkg.conf'
@@ -115,7 +166,7 @@ def build(root, workspace, destination, cache=None):
         if hit:
             print(f'Dux app cache hit: {filename}', flush=True)
         else:
-            build_recipe(recipe, source, filename, workspace, destination, config)
+            build_recipe(recipe, source, filename, workspace, destination, config, sources / recipe['name'])
             validate_package(package, recipe, source)
             if entry is not None:
                 cache.mkdir(parents=True, exist_ok=True)
@@ -135,7 +186,7 @@ def build(root, workspace, destination, cache=None):
     manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
 
 
-def build_recipe(recipe, source, filename, workspace, destination, config):
+def build_recipe(recipe, source, filename, workspace, destination, config, sources):
     work = workspace / recipe['name']
     work.mkdir()
     # Copy only reviewed files; never execute stray files from a working tree.
@@ -143,7 +194,12 @@ def build_recipe(recipe, source, filename, workspace, destination, config):
         shutil.copy2(source / name, work / name)
     # Do not let inherited makepkg overrides escape the cache key.
     environment = {key: os.environ[key] for key in ('PATH', 'HOME', 'USER', 'LOGNAME') if key in os.environ}
-    environment.update(LANG='C.UTF-8', PKGDEST=str(destination), SOURCE_DATE_EPOCH=str(recipe['source_date_epoch']))
+    environment.update(
+        LANG='C.UTF-8',
+        PKGDEST=str(destination),
+        SRCDEST=str(sources),
+        SOURCE_DATE_EPOCH=str(recipe['source_date_epoch']),
+    )
     # These recipes only repackage pinned upstream binaries. Runtime deps are
     # resolved from the signed closure or offline repository at install time.
     subprocess.run(
@@ -159,11 +215,21 @@ def build_recipe(recipe, source, filename, workspace, destination, config):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--cache', type=Path)
-    parser.add_argument('root', type=Path)
-    parser.add_argument('workspace', type=Path)
-    parser.add_argument('destination', type=Path, help='Output of tools.packages.integration')
+    commands = parser.add_subparsers(dest='command', required=True)
+    fetch_parser = commands.add_parser('fetch-sources', help="place the recipes' verified downloads")
+    fetch_parser.add_argument('root', type=Path)
+    fetch_parser.add_argument('downloads', type=Path, help='shared verified download cache')
+    fetch_parser.add_argument('destination', type=Path, help='per-recipe makepkg SRCDEST directories')
+    build_parser = commands.add_parser('build', help='build the recipes')
+    build_parser.add_argument('--cache', type=Path)
+    build_parser.add_argument('--sources', type=Path, required=True, help='output of fetch-sources')
+    build_parser.add_argument('root', type=Path)
+    build_parser.add_argument('workspace', type=Path)
+    build_parser.add_argument('destination', type=Path, help='Output of tools.packages.integration')
     arguments = parser.parse_args()
+    if arguments.command == 'fetch-sources':
+        fetch_sources(arguments.root.resolve(), arguments.downloads, arguments.destination)
+        return
     if os.geteuid() == 0:
         parser.error('Run package builds as an unprivileged user.')
     arguments.workspace.mkdir(parents=True, exist_ok=True)
@@ -172,6 +238,7 @@ def main():
             arguments.root.resolve(),
             Path(directory),
             arguments.destination.resolve(),
+            arguments.sources.resolve(),
             arguments.cache.resolve() if arguments.cache else None,
         )
 

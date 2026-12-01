@@ -1,6 +1,9 @@
 """Cached packages must match their build inputs and survive artifact validation."""
 
 import copy
+import hashlib
+import http.server
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -8,6 +11,7 @@ import unittest
 
 from tools.packages import dux_apps as apps
 from tools.digest import digest
+from tests.build_test import LocalServer
 
 
 class AppCacheTests(unittest.TestCase):
@@ -53,6 +57,80 @@ class AppCacheTests(unittest.TestCase):
                     self.assertFalse(apps.restore_cache(entry, output, recipe, source))
             archive.unlink()
             self.assertFalse(apps.restore_cache(entry, output, recipe, source))
+
+
+class SourceCacheTests(unittest.TestCase):
+    """Builds take recipe downloads from the shared cache and survive GitHub's HTTP 618."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        self.body = b'upstream release asset'
+        # Each GET pops a status; an empty list means the asset is served.
+        self.refusals = []
+        self.requests = []
+        test = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                test.requests.append(self.path)
+                status = test.refusals.pop(0) if test.refusals else 200
+                body = test.body if status == 200 else b'jwt:expired'
+                self.send_response(status)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = LocalServer(Handler)
+        url = server.__enter__()
+        self.addCleanup(server.__exit__)
+        self.root = self.directory / 'root'
+        recipe = self.root / 'packages/dux-apps/sample'
+        recipe.mkdir(parents=True)
+        checksum = hashlib.sha256(self.body).hexdigest()
+        (recipe / 'PKGBUILD').write_text('pkgname=sample\n')
+        (recipe / '.SRCINFO').write_text(
+            '\tpkgver = 1\n\tpkgrel = 1\n'
+            f'\tsource = asset-1.gz::{url}\n\tsource = local.conf\n'
+            f'\tsha256sums = {checksum}\n\tsha256sums = {"0" * 64}\n'
+            f'\tsource_aarch64 = other-arch.gz::{url}/arm\n\tsha256sums_aarch64 = {"1" * 64}\n'
+        )
+        files = {name: digest(recipe / name) for name in ('PKGBUILD', '.SRCINFO')}
+        (self.root / 'packages/dux-apps-recipes.json').write_text(
+            json.dumps([dict(name='sample', source_date_epoch=1, files=files)])
+        )
+        self.downloads = self.directory / 'downloads'
+
+    def fetch(self, name):
+        destination = self.directory / name
+        apps.fetch_sources(self.root, self.downloads, destination)
+        return sorted(path.name for path in (destination / 'sample').iterdir()), destination / 'sample/asset-1.gz'
+
+    def test_warm_cache_needs_no_network_and_damage_is_fetched_again(self):
+        names, asset = self.fetch('first')
+        self.assertEqual(names, ['asset-1.gz'])
+        self.assertEqual(asset.read_bytes(), self.body)
+        self.assertEqual(len(self.requests), 1)
+        self.refusals = [618] * 10
+        _, asset = self.fetch('warm')
+        self.assertEqual(asset.read_bytes(), self.body)
+        self.assertEqual(len(self.requests), 1)
+        self.refusals = []
+        for cached in self.downloads.iterdir():
+            cached.write_bytes(b'damaged')
+        _, asset = self.fetch('repaired')
+        self.assertEqual(asset.read_bytes(), self.body)
+        self.assertEqual(len(self.requests), 2)
+
+    def test_refused_redirect_is_retried(self):
+        self.refusals = [618]
+        _, asset = self.fetch('retried')
+        self.assertEqual(asset.read_bytes(), self.body)
+        self.assertEqual(len(self.requests), 2)
 
 
 if __name__ == '__main__':
