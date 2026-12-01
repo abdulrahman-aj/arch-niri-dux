@@ -123,6 +123,27 @@ def niri_overrides():
     )
 
 
+def keyboard_repeat():
+    # Niri's own default (600 ms, 25/s) feels sluggish; Dux writes the seeded
+    # values into dms/input.kdl at startup, so check what Dux loaded.
+    expected = {'keyboardRepeatDelay': 250, 'keyboardRepeatRate': 40}
+
+    def loaded():
+        try:
+            return {
+                key: json.loads(
+                    user_command('dms', 'ipc', 'call', 'settings', 'get', key, capture=True, timeout=2).stdout
+                )
+                for key in expected
+            }
+        except (subprocess.TimeoutExpired, json.JSONDecodeError):
+            return None
+
+    settings = wait_until('Dux keyboard settings loaded', loaded, timeout=60)
+    record('keyboard-repeat', settings)
+    assert settings == expected, settings
+
+
 def desktop():
     versions = run('pacman', '-Q', 'arch-niri-dux', 'arch-niri-dux-baseline', stdout=subprocess.PIPE).stdout
     owned = [
@@ -178,6 +199,7 @@ def desktop():
     )
     fonts()
     niri_overrides()
+    keyboard_repeat()
     user_command('niri', 'validate')
     user_command('gh', '--version')
     user_command('git', '--version')
