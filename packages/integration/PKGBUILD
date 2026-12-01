@@ -54,7 +54,8 @@ package_arch-niri-dux() {
     chmod 0755 "$pkgdir/usr/bin/arch-niri-dux-migrate" \
         "$pkgdir/usr/bin/arch-niri-dux-keyring-recover" \
         "$pkgdir/usr/bin/arch-niri-dux-menu" \
-        "$pkgdir/usr/bin/arch-niri-dux-screenrecord"
+        "$pkgdir/usr/bin/arch-niri-dux-screenrecord" \
+        "$pkgdir/usr/bin/arch-niri-dux-launch-or-focus"
     # Vendor wants apply to already-installed systems too; /etc can override.
     install -d "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants"
     ln -s ../arch-niri-dux-migrate.service \

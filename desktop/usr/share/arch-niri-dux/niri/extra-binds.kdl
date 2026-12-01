@@ -7,4 +7,9 @@ binds {
     Shift+Print hotkey-overlay-title="Screen Recording: Start/Stop" { spawn "arch-niri-dux-screenrecord"; }
     // Omarchy's emoji chord; ":e" is the emoji launcher plugin's trigger.
     Mod+Ctrl+E hotkey-overlay-title="Emoji Picker" { spawn "dms" "ipc" "call" "spotlight" "toggleQuery" ":e "; }
+    // Focus the default app's window if one is open, else launch it. Omarchy
+    // uses Super+Shift+B and Super+Shift+F; Dux's Mod+Shift+F is fullscreen,
+    // so files take Mod+E as on Windows, GNOME and KDE.
+    Mod+Shift+B hotkey-overlay-title="Browser" { spawn "arch-niri-dux-launch-or-focus" "x-scheme-handler/https"; }
+    Mod+E hotkey-overlay-title="Files" { spawn "arch-niri-dux-launch-or-focus" "inode/directory"; }
 }

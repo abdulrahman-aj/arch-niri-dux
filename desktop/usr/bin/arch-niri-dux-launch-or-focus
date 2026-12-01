@@ -1,0 +1,41 @@
+#!/usr/bin/python3
+"""Focus the default application for a MIME type, or launch it if it has no window.
+
+Niri has no launch-or-focus action (Omarchy's omarchy-launch-or-focus does
+this for Hyprland). Binds pass a MIME type rather than an app so the chord
+follows the user's default, e.g. x-scheme-handler/https for the browser.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit('usage: arch-niri-dux-launch-or-focus MIME-TYPE')
+    query = subprocess.run(['xdg-mime', 'query', 'default', sys.argv[1]], stdout=subprocess.PIPE, text=True, check=True)
+    desktop_id = query.stdout.strip()
+    if not desktop_id:
+        sys.exit(f'arch-niri-dux-launch-or-focus: no default application for {sys.argv[1]}')
+    # Browsers and file managers on Wayland name their windows after their
+    # desktop entry (chromium, google-chrome, org.gnome.Nautilus, ...).
+    app_id = desktop_id.removesuffix('.desktop').lower()
+    listed = subprocess.run(['niri', 'msg', '--json', 'windows'], stdout=subprocess.PIPE, text=True, check=True)
+    # Floating windows are dialogs and popups: Dux Files' Open/Save dialogs for
+    # other apps carry its app-id, and the chord should never land on one.
+    matches = [
+        window
+        for window in json.loads(listed.stdout)
+        if (window.get('app_id') or '').lower() == app_id and not window['is_floating']
+    ]
+    if matches:
+        # With several windows, return to the one used last, as Alt+Tab would.
+        window = max(matches, key=lambda w: tuple((w.get('focus_timestamp') or {}).values()))
+        os.execvp('niri', ['niri', 'msg', 'action', 'focus-window', '--id', str(window['id'])])
+    os.execvp('gtk-launch', ['gtk-launch', desktop_id])
+
+
+if __name__ == '__main__':
+    main()
