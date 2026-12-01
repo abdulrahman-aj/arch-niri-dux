@@ -74,8 +74,11 @@ jobs:
           epoch=$(git -c safe.directory="$GITHUB_WORKSPACE" log -1 --format=%ct)
           runuser -u nobody -- python -m tools.packages.integration "$GITHUB_WORKSPACE" \
             "$RUNNER_TEMP/package-work" "$RUNNER_TEMP/packages" --epoch "$epoch"
-          runuser -u nobody -- python -m tools.packages.dux_apps "$GITHUB_WORKSPACE" \
-            "$RUNNER_TEMP/package-work" "$RUNNER_TEMP/packages"
+          python -m tools.packages.dux_apps fetch-sources "$GITHUB_WORKSPACE" \
+            "$RUNNER_TEMP/dux-app-downloads" "$RUNNER_TEMP/dux-app-sources"
+          chown -R nobody:nobody "$RUNNER_TEMP/dux-app-sources"
+          runuser -u nobody -- python -m tools.packages.dux_apps build "$GITHUB_WORKSPACE" \
+            "$RUNNER_TEMP/package-work" "$RUNNER_TEMP/packages" --sources "$RUNNER_TEMP/dux-app-sources"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: integration-${{ github.sha }}
