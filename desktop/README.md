@@ -1,6 +1,7 @@
 # Packaged desktop integration
 
 `usr/share/arch-niri-dux/niri` contains the upstream Dux Niri integration,
+and `etc/skel/.config/alacritty/alacritty.toml` Dux's Alacritty config, both
 vendored verbatim from the dux-shell release matching the pinned dux-shell.
 `make lock` refreshes these files with the archive date. The upstream license
 is included. No personal dotfiles are used.
@@ -37,7 +38,8 @@ Decibels (audio), Chromium, Dux Files (folders, portal dialogs), Snapshot
 (camera) and Calculator. Defaults live in `/etc/xdg/mimeapps.list`;
 `~/.config/mimeapps.list` is left alone. `EDITOR`/`VISUAL` stay `nvim`.
 Pick the terminal in Dux Settings or `~/.config/xdg-terminals.list`
-(Alacritty is factory default). `~/.local/bin` is on PATH for login shells,
+(Alacritty is factory default). New accounts get Dux's Alacritty config, which
+imports the colours Dux generates, so the terminal follows the Dux theme. `~/.local/bin` is on PATH for login shells,
 user services and Niri spawns. New users start on Dux's upstream bloom preset;
 existing `session.json` files are never overwritten.
 
