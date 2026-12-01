@@ -8,6 +8,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import time
 from . import dispatch
 from .guest import record, wait_until, run, user_command, ipc, windows, screenshot
 from tools.verification.images import png_dimensions, png_ready
@@ -144,6 +145,35 @@ def desktop_menu():
     record('desktop-menu', {'bind': 'Mod+Alt+Space', 'opens': True, 'second_press_closes': True})
 
 
+def screen_recording():
+    videos = Path('/home/tester/Videos')
+    before = set(videos.glob('*.mp4')) if videos.is_dir() else set()
+    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-screenrecord', 'screen')
+    wait_until('Screen recording running', lambda: user_command('arch-niri-dux-screenrecord', 'status').returncode == 0)
+    time.sleep(3)
+    user_command('arch-niri-dux-screenrecord', 'stop')
+    new = set(videos.glob('*.mp4')) - before
+    assert len(new) == 1, f'Expected one new recording in {videos}, found {sorted(new)}.'
+    (recording,) = new
+    probe = json.loads(
+        run(
+            'ffprobe',
+            '-v',
+            'error',
+            '-show_entries',
+            'format=duration:stream=codec_name',
+            '-of',
+            'json',
+            str(recording),
+            stdout=subprocess.PIPE,
+        ).stdout
+    )
+    codecs = [stream['codec_name'] for stream in probe['streams']]
+    assert codecs == ['h264'], probe
+    assert float(probe['format']['duration']) > 1, probe
+    record('screen-recording', {'file': recording.name, 'codecs': codecs, 'duration': probe['format']['duration']})
+
+
 def desktop():
     versions = run('pacman', '-Q', 'arch-niri-dux', 'arch-niri-dux-baseline', stdout=subprocess.PIPE).stdout
     owned = [
@@ -200,6 +230,7 @@ def desktop():
     fonts()
     niri_overrides()
     desktop_menu()
+    screen_recording()
     user_command('niri', 'validate')
     user_command('gh', '--version')
     user_command('git', '--version')
@@ -602,6 +633,7 @@ if __name__ == '__main__':
             'desktop': desktop,
             'niri-overrides': niri_overrides,
             'desktop-menu': desktop_menu,
+            'screen-recording': screen_recording,
             'greeter': greeter,
             'fonts': fonts,
             'dux-components': dux_components,
