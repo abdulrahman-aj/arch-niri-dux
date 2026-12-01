@@ -577,7 +577,11 @@ def terminal_follows_dux_theme(user, home):
 
 def account_seeded():
     user = 'dux-seed-check'
-    run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
+    # A timed-out Alacritty outlives runuser and would block userdel, so a
+    # rerun on a kept VM would fail on useradd instead of the real cause.
+    name = shlex.quote(user)
+    remove = f'pkill -KILL -u {name} 2>/dev/null; pidwait -u {name} 2>/dev/null; userdel -r {name} 2>/dev/null || true'
+    run('sh', '-c', remove)
     run('useradd', '-m', '-s', '/bin/bash', user)
     try:
         home = Path(f'/home/{user}')
@@ -591,7 +595,7 @@ def account_seeded():
         terminal = terminal_follows_dux_theme(user, home)
         record('account-seeded', {'user': user, 'fresh_account_initialized': True, 'terminal': terminal})
     finally:
-        run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
+        run('sh', '-c', remove)
 
 
 def session_path():

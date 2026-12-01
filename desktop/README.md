@@ -39,9 +39,10 @@ Decibels (audio), Chromium, Dux Files (folders, portal dialogs), Snapshot
 `~/.config/mimeapps.list` is left alone. `EDITOR`/`VISUAL` stay `nvim`.
 Pick the terminal in Dux Settings or `~/.config/xdg-terminals.list`
 (Alacritty is factory default). New accounts get Dux's Alacritty config, which
-imports the colours Dux generates, so the terminal follows the Dux theme. `~/.local/bin` is on PATH for login shells,
-user services and Niri spawns. New users start on Dux's upstream bloom preset;
-existing `session.json` files are never overwritten.
+imports the colours Dux generates, so the terminal follows the Dux theme.
+`~/.local/bin` is on PATH for login shells, user services and Niri spawns. New
+users start on Dux's upstream bloom preset; existing `session.json` files are
+never overwritten.
 
 ## Dux defaults and updates
 
