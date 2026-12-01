@@ -566,13 +566,8 @@ BUNDLED_THEMES = {
 }
 
 
-def installed_dux_themes(user, skel=None):
-    """Names Dux's own server lists as installed for a new account, with no network."""
-    run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
-    # System accounts (-r) still copy skel with -m, but accounts-daemon ignores
-    # them; regular ones reuse the uid account-seeded just freed, and
-    # accounts-daemon then logs an export clash that fails the journal gate.
-    run('useradd', '-r', '-m', *(['-k', skel] if skel else []), '-s', '/bin/bash', user)
+def installed_dux_themes(user):
+    """Names Dux's own server lists as installed for an account, with no network."""
     home = Path(f'/home/{user}')
     # Private runtime and temp dirs: the server puts its socket in the first and
     # its registry clone in the second, which the tester may already own in /tmp.
@@ -637,20 +632,29 @@ def installed_dux_themes(user, skel=None):
             f'No processes left for {user}',
             lambda: subprocess.run(['pgrep', '-u', user], stdout=subprocess.DEVNULL, check=False).returncode == 1,
         )
-        run('userdel', '-r', user)
 
 
 def bundled_themes():
-    listed = installed_dux_themes('dux-theme-check')
-    assert set(listed) >= BUNDLED_THEMES, f'Dux lists {listed}, missing {sorted(BUNDLED_THEMES - set(listed))}'
-    # Negative control: the same query for an account made from an empty skel
-    # lists none of them, so our skel is what puts them there.
+    # Negative control: an account made from an empty skel must list none of
+    # them, so our skel is what puts them there.
     empty = Path('/tmp/dux-empty-skel')
     empty.mkdir(exist_ok=True)
+    accounts = {'dux-theme-check': [], 'dux-theme-control': ['-k', str(empty)]}
+    # accounts-daemon logs an export clash (failing the journal gate) when a
+    # uid freed moments ago is reused. So both accounts exist at once, and as
+    # system accounts (-r, still seeded from skel by -m) they stay clear of the
+    # uid account-seeded just freed.
+    for user, skel in accounts.items():
+        run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
+        run('useradd', '-r', '-m', *skel, '-s', '/bin/bash', user)
     try:
-        control = installed_dux_themes('dux-theme-control', skel=str(empty))
+        listed = installed_dux_themes('dux-theme-check')
+        control = installed_dux_themes('dux-theme-control')
     finally:
+        for user in accounts:
+            run('userdel', '-r', user)
         empty.rmdir()
+    assert set(listed) >= BUNDLED_THEMES, f'Dux lists {listed}, missing {sorted(BUNDLED_THEMES - set(listed))}'
     assert not BUNDLED_THEMES & set(control), f'Control account unexpectedly lists {control}'
     wallpapers = sorted(p.name for p in Path('/usr/share/backgrounds/arch-niri-dux').glob('*.jpg'))
     assert len(wallpapers) == len(BUNDLED_THEMES), wallpapers
