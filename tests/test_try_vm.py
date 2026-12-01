@@ -8,19 +8,41 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 from tools.dev import try_vm
-from tests.git_isolation import check_git_output
 
 
 GUM_SCRIPT = """#!/bin/sh
 # Fake gum for tests: style always succeeds without consuming a reply;
 # choose/input/confirm pop one "<exit>:<text>" line from $GUM_REPLIES.
+# An "enter:" reply presses Enter at a confirm, taking its default.
 if [ "$1" = "style" ]; then exit 0; fi
+# Like gum 0.17, choose with --label-delimiter refuses an option without it.
+if [ "$1" = "choose" ]; then
+    delimiter=""
+    previous=""
+    for arg in "$@"; do
+        if [ "$previous" = "--label-delimiter" ]; then delimiter="$arg"; fi
+        previous="$arg"
+    done
+    shift
+    while [ -n "$delimiter" ] && [ $# -gt 0 ]; do
+        case "$1" in
+            --header | --label-delimiter) shift 2; continue ;;
+            *"$delimiter"*) ;;
+            *) echo "invalid option format: \"$1\"" >&2; exit 1 ;;
+        esac
+        shift
+    done
+fi
 replies="$GUM_REPLIES"
 line=$(head -n 1 "$replies")
 tail -n +2 "$replies" > "$replies.tmp" && mv "$replies.tmp" "$replies"
 code=${line%%:*}
 text=${line#*:}
 if [ "$code" = "$line" ]; then code="$line"; text=""; fi
+if [ "$code" = "enter" ]; then
+    code=0
+    for arg in "$@"; do if [ "$arg" = "--default=false" ]; then code=1; fi; done
+fi
 if [ -n "$text" ]; then printf '%s' "$text"; fi
 exit "$code"
 """
@@ -40,8 +62,36 @@ exit 0
 """
 
 QEMU_SYSTEM_SCRIPT = """#!/bin/sh
+# Fake QEMU: record one argument per line in $QEMU_ARGS when set, and
+# "install" by writing $QEMU_INSTALL_BYTES to the disk at $QEMU_INSTALL.
+if [ -n "$QEMU_ARGS" ]; then printf '%s\\n' "$@" > "$QEMU_ARGS"; fi
+if [ -n "$QEMU_INSTALL" ]; then head -c "$QEMU_INSTALL_BYTES" /dev/urandom > "$QEMU_INSTALL"; fi
 exit 0
 """
+
+
+MAKE_SCRIPT = """#!/bin/sh
+# Fake make iso-development: drop the checkout ISO at $FRESH_ISO with the
+# identity the real build would record.
+: > "$FRESH_ISO"
+printf '%s\\n' "$FRESH_IDENTITY" > "$FRESH_ISO.source"
+"""
+
+
+def git_repo(root):
+    """A real one-commit repository on branch main; returns a git runner for it."""
+
+    def git(*args):
+        return subprocess.check_output(['git', *args], cwd=root, text=True).strip()
+
+    git('init', '-q', '-b', 'main')
+    git('config', 'user.name', 'Test')
+    git('config', 'user.email', 'test@example.invalid')
+    (Path(root) / '.gitignore').write_text('out/\n')
+    (Path(root) / 'tracked').write_text('base')
+    git('add', '.')
+    git('commit', '-q', '-m', 'base')
+    return git
 
 
 def make_bin(directory, replies=(), extra=()):
@@ -206,14 +256,17 @@ class TryVmTests(unittest.TestCase):
 
     def test_ask_name_roundtrip_through_real_gum(self):
         with tempfile.TemporaryDirectory() as tmp:
-            bindir, replies = make_bin(tmp, [(0, 'my vm'), (0, 'ok-name')])
+            state = Path(tmp) / 'state'
+            (state / 'taken').mkdir(parents=True)
+            # An invalid name and a taken one are both asked again.
+            bindir, replies = make_bin(tmp, [(0, 'my vm'), (0, 'taken'), (0, 'ok-name')])
             with patch.dict(os.environ, gum_env(bindir, replies)):
                 with patch('builtins.print'):
-                    self.assertEqual(try_vm.ask_name(), 'ok-name')
+                    self.assertEqual(try_vm.ask_name(state), 'ok-name')
             bindir2, replies2 = make_bin(tmp, [(0, '')])
             # Empty answer means the default; tested separately to keep reply files simple.
             with patch.dict(os.environ, gum_env(bindir2, replies2)):
-                self.assertEqual(try_vm.ask_name(), try_vm.DEFAULT_NAME)
+                self.assertEqual(try_vm.ask_name(state), try_vm.DEFAULT_NAME)
 
     def test_ask_positive_int_roundtrip_through_real_gum(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -318,7 +371,7 @@ class TryVmTests(unittest.TestCase):
             root = Path(temp)
 
             def git(*args, **kwargs):
-                return check_git_output(*args, cwd=root, text=True, **kwargs).strip()
+                return subprocess.check_output(['git', *args], cwd=root, text=True, **kwargs).strip()
 
             git('init', '-b', 'main')
             git('config', 'user.name', 'Test')
@@ -351,6 +404,164 @@ class TryVmTests(unittest.TestCase):
                 git('checkout', '--', 'tracked')
                 git('checkout', old)
                 self.assertTrue(try_vm.checkout_changed_since(iso))
+
+    def test_describe_source_names_commit_branch_and_uncommitted_changes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            git = git_repo(temp)
+            git('switch', '-q', '-c', 'combined')
+            head = git('rev-parse', 'HEAD')
+            with patch.object(try_vm, 'ROOT', Path(temp)):
+                clean = try_vm.describe_source(try_vm.source_identity(temp))
+                # The checked-out branch wins over other branches at the same commit.
+                self.assertIn(head[:7], clean)
+                self.assertIn('combined', clean)
+                (Path(temp) / 'tracked').write_text('dirty')
+                dirty = try_vm.describe_source(try_vm.source_identity(temp))
+                self.assertIn(head[:7], dirty)
+                self.assertNotEqual(clean, dirty)
+                self.assertIn('uncommitted', dirty)
+                # Two dirty builds of one commit read differently.
+                (Path(temp) / 'tracked').write_text('dirtier')
+                self.assertNotEqual(dirty, try_vm.describe_source(try_vm.source_identity(temp)))
+                # A prebuilt ISO's commit may be missing here; it still describes.
+                unknown = try_vm.describe_source('f' * 40 + '\n' + try_vm.CLEAN_DIFF)
+                self.assertIn('fffffff', unknown)
+
+    def make_vm(self, state, ovmf, installed):
+        directory = Path(state) / 'demo'
+        directory.mkdir(parents=True)
+        Path(ovmf).mkdir()
+        disk = directory / 'disk.qcow2'
+        # st_blocks counts written bytes, so an installed disk needs real data.
+        disk.write_bytes(os.urandom(try_vm.BLANK_DISK_BYTES) if installed else b'')
+        try_vm.write_choices(directory, 8, 48, try_vm.DEVELOPMENT)
+        for name in ('OVMF_CODE.fd', 'OVMF_VARS.fd'):
+            (Path(ovmf) / name).write_bytes(b'data')
+        return directory
+
+    def open_demo(self, temp, replies, env=()):
+        """open_vm against a real repo in temp/root with out/ at temp/out; returns QEMU's args and leftover replies."""
+        root, out, state, ovmf = (Path(temp) / name for name in ('root', 'out', 'state', 'ovmf'))
+        extra = [('qemu-system-x86_64', QEMU_SYSTEM_SCRIPT), ('make', MAKE_SCRIPT)]
+        bindir, replies_path = make_bin(temp, replies, extra=extra)
+        args = Path(temp) / 'qemu-args'
+        if not (bindir / 'git').exists():
+            (bindir / 'git').symlink_to(shutil.which('git'))
+        with (
+            patch.object(try_vm, 'ROOT', root),
+            # Cleared so agent markers cannot send the build's memory check into its wait.
+            patch.dict(
+                os.environ,
+                {
+                    'TRY_OUT_DIR': str(out),
+                    'OVMF_DIR': str(ovmf),
+                    'QEMU_ARGS': str(args),
+                    'BUILD_STATE': str(Path(temp) / 'build'),
+                    'XDG_CACHE_HOME': str(Path(temp) / 'cache'),
+                    **gum_env(bindir, replies_path),
+                    **dict(env),
+                },
+                clear=True,
+            ),
+        ):
+            try_vm.open_vm('demo', base=state)
+        return args.read_text().splitlines(), replies_path.read_text()
+
+    def stage_repo_and_stale_iso(self, temp):
+        root, out = Path(temp) / 'root', Path(temp) / 'out'
+        root.mkdir()
+        out.mkdir()
+        git = git_repo(root)
+        old = try_vm.source_identity(root)
+        (root / 'tracked').write_text('new')
+        git('commit', '-q', '-am', 'new')
+        stale = out / 'arch-niri-dux-2026.11.01-x86_64-development.iso'
+        stale.write_bytes(b'iso')
+        stale.with_suffix('.iso.source').write_text(old)
+        return root, out, stale
+
+    def test_checkout_iso_matching_the_checkout_beats_a_newer_one(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root, out, stale = self.stage_repo_and_stale_iso(temp)
+            # A prebuilt ISO copied in with an older date than the local stale one.
+            current = out / 'arch-niri-dux-2026.10.01-x86_64-development.iso'
+            current.write_bytes(b'iso')
+            current.with_suffix('.iso.source').write_text(try_vm.source_identity(root))
+            newer = stale.rename(out / 'arch-niri-dux-2026.12.01-x86_64-development.iso')
+            newer.with_suffix('.iso.source').write_text(stale.with_suffix('.iso.source').read_text())
+            with patch.object(try_vm, 'ROOT', root), patch.dict(os.environ, {'TRY_OUT_DIR': str(out)}):
+                self.assertEqual(try_vm.iso_for_kind(try_vm.DEVELOPMENT), current)
+                current.unlink()
+                # Without a match, the newest one is still offered for a rebuild prompt.
+                self.assertEqual(try_vm.iso_for_kind(try_vm.DEVELOPMENT), newer)
+
+    def test_blank_vm_rebuilds_a_stale_checkout_iso_on_enter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root, out, _ = self.stage_repo_and_stale_iso(temp)
+            self.make_vm(Path(temp) / 'state', Path(temp) / 'ovmf', installed=False)
+            fresh = out / 'arch-niri-dux-2026.12.01-x86_64-development.iso'
+            env = {'FRESH_ISO': str(fresh), 'FRESH_IDENTITY': try_vm.source_identity(root)}
+            with (
+                patch.object(try_vm.resources, 'BUILD_SPACE', 1024),
+                patch.object(try_vm.resources, 'DOWNLOADS_SPACE', 1024),
+                patch.object(try_vm.resources, 'ISO_SPACE', 1024),
+            ):
+                args, _ = self.open_demo(temp, [('enter', '')], env)
+            attached = [arg for arg in args if 'install-media' in arg and 'file=' in arg]
+            self.assertTrue(attached and str(fresh) in attached[0])
+
+    def test_installed_vm_boots_without_iso_prompts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            _, _, stale = self.stage_repo_and_stale_iso(temp)
+            self.make_vm(Path(temp) / 'state', Path(temp) / 'ovmf', installed=True)
+            # A sentinel reply proves nothing asked. No ISO is attached, stale or
+            # current: an unbootable, half-installed disk would fall through to it.
+            for source in ('', try_vm.source_identity(Path(temp) / 'root')):
+                if source:
+                    stale.with_suffix('.iso.source').write_text(source)
+                args, leftover = self.open_demo(temp, [(1, '')])
+                self.assertEqual(leftover.strip(), '1:')
+                self.assertFalse(any('install-media' in arg for arg in args))
+                self.assertTrue(any('disk.qcow2' in arg for arg in args))
+            # With no ISO at all, the installed disk still boots.
+            stale.unlink()
+            args, leftover = self.open_demo(temp, [(1, '')])
+            self.assertEqual(leftover.strip(), '1:')
+            self.assertTrue(any('disk.qcow2' in arg for arg in args))
+
+    def test_vm_remembers_the_iso_it_was_installed_from(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root, _, stale = self.stage_repo_and_stale_iso(temp)
+            directory = self.make_vm(Path(temp) / 'state', Path(temp) / 'ovmf', installed=False)
+            stale.with_suffix('.iso.source').write_text(try_vm.source_identity(root))
+            head = subprocess.check_output(['git', '-C', str(root), 'rev-parse', '--short=7', 'HEAD'], text=True)
+            # A boot that leaves the disk blank installed nothing, so records nothing.
+            self.open_demo(temp, [])
+            self.assertEqual(try_vm.installed_from(directory), '')
+            install = {
+                'QEMU_INSTALL': str(directory / 'disk.qcow2'),
+                'QEMU_INSTALL_BYTES': str(try_vm.BLANK_DISK_BYTES),
+            }
+            self.open_demo(temp, [], install)
+            label = try_vm.vm_label(directory)
+            self.assertIn(head.strip(), label)
+            self.assertIn('main', label)
+            # Later boots never read the ISO, so a newer one does not change the record.
+            (root / 'tracked').write_text('newer')
+            subprocess.check_call(['git', '-C', str(root), 'commit', '-q', '-am', 'newer'])
+            stale.with_suffix('.iso.source').write_text(try_vm.source_identity(root))
+            self.open_demo(temp, [(1, '')])
+            self.assertEqual(try_vm.vm_label(directory), label)
+            # Both pickers show the labelled VM and still return its name.
+            bindir, replies = make_bin(Path(temp) / 'menu', [(0, 'Delete a VM'), (0, 'demo'), (0, ''), (1, '')])
+            with (
+                patch.dict(os.environ, gum_env(bindir, replies)),
+                patch('sys.stdin.isatty', return_value=True),
+                patch('sys.stdout.isatty', return_value=True),
+            ):
+                try_vm.interactive(base=Path(temp) / 'state')
+            self.assertFalse(directory.exists())
+            self.assertEqual(replies.read_text(), '')
 
     def test_choices_roundtrip_and_defaults(self):
         with tempfile.TemporaryDirectory() as temp:

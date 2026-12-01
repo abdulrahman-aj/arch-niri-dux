@@ -1,14 +1,16 @@
 """Qualification tiers, dirty-tree refusal, fail-fast runs and evidence records."""
 
+import os
 import re
 import shlex
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from tests.fake_commands import mark
 from tools.dev import qualify
-from tests.git_isolation import run_git
 
 
 class TierSelectionTests(unittest.TestCase):
@@ -57,8 +59,8 @@ class TierSelectionTests(unittest.TestCase):
         for files in (
             ['installer/storage.py'],
             ['tools/verification/scenarios/alongside.py'],
-            ['tests/test_alongside.py'],
-            ['tools/fixtures/provision.py'],
+            ['tools/verification/verify_alongside.py'],
+            ['tools/fixtures/windows.py'],
         ):
             with self.subTest(files=files):
                 picked, reason, planned = qualify.decide(files)
@@ -67,7 +69,11 @@ class TierSelectionTests(unittest.TestCase):
                 self.assertIn('alongside', reason)
         picked, _, planned = qualify.decide(['installer/install.py'])
         self.assertNotIn('alongside-linux', planned)
-        self.assertFalse(qualify.needs_alongside(['README.md', 'tools/dev/try_vm.py']))
+        # Nothing here runs in the dual-boot VMs, so none of it costs an ISO build.
+        for files in (['tests/test_alongside.py', 'ALONGSIDE.md'], ['tools/fixtures/provision.py']):
+            with self.subTest(files=files):
+                picked, _, planned = qualify.decide(files)
+                self.assertEqual((picked, planned), ('scripts', ['lint', 'test']))
 
 
 class CommandTests(unittest.TestCase):
@@ -77,8 +83,6 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(argv, ['make', 'verify-fast', f'ARGS=--directory {evidence}/verify-fast'])
         argv = qualify.command_for('verify', evidence, ['--slow'])
         self.assertEqual(argv, ['make', 'verify', f'ARGS=--slow --directory {evidence}/verify'])
-        argv = qualify.command_for('verify', evidence, ['--directory', 'custom'])
-        self.assertEqual(argv, ['make', 'verify', 'ARGS=--directory custom'])
 
     def test_alongside_argv_matches_the_documented_invocation(self):
         evidence = Path('out/qualify/abc')
@@ -155,17 +159,17 @@ class DirtyTreeTests(unittest.TestCase):
     def test_changed_files_come_from_one_commit(self):
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
-            run_git('init', '-b', 'main', cwd=directory, check=True, capture_output=True)
-            run_git('config', 'user.email', 't@t', cwd=directory, check=True, capture_output=True)
-            run_git('config', 'user.name', 't', cwd=directory, check=True, capture_output=True)
+            subprocess.run(['git', 'init', '-b', 'main'], cwd=directory, check=True, capture_output=True)
+            subprocess.run(['git', 'config', 'user.email', 't@t'], cwd=directory, check=True, capture_output=True)
+            subprocess.run(['git', 'config', 'user.name', 't'], cwd=directory, check=True, capture_output=True)
             (directory / 'base.txt').write_text('base\n')
-            run_git('add', '.', cwd=directory, check=True, capture_output=True)
-            run_git('commit', '-m', 'base', cwd=directory, check=True, capture_output=True)
-            run_git('checkout', '-b', 'feature', cwd=directory, check=True, capture_output=True)
+            subprocess.run(['git', 'add', '.'], cwd=directory, check=True, capture_output=True)
+            subprocess.run(['git', 'commit', '-m', 'base'], cwd=directory, check=True, capture_output=True)
+            subprocess.run(['git', 'checkout', '-b', 'feature'], cwd=directory, check=True, capture_output=True)
             (directory / 'tools').mkdir()
             (directory / 'tools' / 'new.py').write_text('new\n')
-            run_git('add', '.', cwd=directory, check=True, capture_output=True)
-            run_git('commit', '-m', 'feature', cwd=directory, check=True, capture_output=True)
+            subprocess.run(['git', 'add', '.'], cwd=directory, check=True, capture_output=True)
+            subprocess.run(['git', 'commit', '-m', 'feature'], cwd=directory, check=True, capture_output=True)
             with patch.object(qualify, 'ROOT', directory):
                 self.assertEqual(qualify.changed_files('main'), ['tools/new.py'])
                 qualify.check_clean(qualify.git('status', '--porcelain'))
@@ -223,21 +227,36 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn('FAIL at test (exit 2)', text)
         self.assertIn(str(evidence), text)
 
-    def test_evidence_marks_verify_and_alongside_markers(self):
-        sha = 'a' * 40
-        with tempfile.TemporaryDirectory() as root:
-            evidence = Path(root)
-            (evidence / 'verify').mkdir()
-            (evidence / 'verify' / 'ACCEPTANCE-PASSED').write_text('ok\n')
-            (evidence / 'alongside-linux').mkdir()
-            results = [
-                qualify.StepResult('verify', ['make', 'verify'], 0, 1.0),
-                qualify.StepResult('alongside-linux', ['make', 'verify-alongside'], 1, 2.0),
-            ]
-            qualify.write_evidence(evidence, sha, 'installer', 'alongside reason', results)
-            text = (evidence / 'EVIDENCE.md').read_text()
-        self.assertIn('ACCEPTANCE-PASSED present', text)
-        self.assertIn('SUCCESS missing', text)
+    def test_vm_step_without_its_marker_fails_despite_exit_zero(self):
+        # A VM step that exits 0 but never wrote its marker (say, a dropped
+        # dispatch) must fail qualification and make qualify itself.
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as bindir:
+            repo = Path(root)
+
+            def git(*args):
+                return subprocess.run(['git', *args], cwd=repo, check=True, capture_output=True, text=True).stdout
+
+            git('init', '-b', 'main')
+            git('config', 'user.email', 't@t')
+            git('config', 'user.name', 't')
+            git('commit', '--allow-empty', '-m', 'base')
+            git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+            (repo / 'tools/verification').mkdir(parents=True)
+            (repo / 'tools/verification/stages.py').write_text('changed\n')
+            (repo / '.gitignore').write_text('out/\n')
+            git('add', '.')
+            git('commit', '-m', 'probe change')
+            make = Path(bindir) / 'make'
+            make.write_text('#!/bin/sh\nexit 0\n')
+            make.chmod(0o755)
+            ran = mark(make, Path(bindir) / 'make-ran')
+            path = f'{bindir}:{os.environ["PATH"]}'
+            with patch.object(qualify, 'ROOT', repo), patch.dict(os.environ, {'PATH': path}):
+                code = qualify.main([])
+            text = (repo / 'out/qualify' / git('rev-parse', 'HEAD').strip() / 'EVIDENCE.md').read_text()
+            self.assertTrue(ran.is_file())
+        self.assertNotEqual(code, 0)
+        self.assertIn('FAIL at verify (exit 0, ACCEPTANCE-PASSED missing)', text)
 
 
 if __name__ == '__main__':

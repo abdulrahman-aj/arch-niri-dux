@@ -1,142 +1,125 @@
-# Arch + Niri + Dux
+# arch-niri-dux
 
-An offline installer that sets up Arch Linux with the Niri compositor (a scrollable tiling window manager;
-windows form a horizontal strip you pan through — see https://github.com/YaLTeR/niri) and the Dux desktop
-shell (bar, launcher, settings, greeter) on an encrypted disk with Btrfs snapshots. Signed updates and
-migrations keep installed machines current after setup.
+arch-niri-dux (Arch + Niri + Dux) is a USB installer that puts Arch Linux, the Niri window manager and the Dux desktop
+shell on your computer, encrypted and with snapshots, without needing a network connection.
 
-The desktop software comes from upstream: Arch, Niri, Dux, Limine and snapper. This project chooses the
-defaults, wires the pieces together, tests the result in a VM before every release and ships fixes to
-machines that are already installed. The live ISO itself is terminal-only; the installed system boots to
-a graphical Dux greeter and Niri desktop.
+![The Dux desktop on Niri in dark mode](docs/screenshots/desktop-dark.png)
+
+[Niri](https://github.com/YaLTeR/niri) is a scrollable tiling window manager: windows open side by side in a strip
+that you scroll through. [Dux](https://github.com/duxlabs-dev) is the desktop shell on top: the bar, launcher,
+settings, notifications, lock screen and login screen. This project doesn't modify either. It picks the defaults,
+connects the pieces, tests every release in a virtual machine and keeps installed machines working through updates.
 
 ## What you get
 
-- The live ISO installs the full desktop with no network and checks its signed on-medium repository before it partitions.
-- The wizard lists only disks of at least 32 GiB, excludes the live USB, defaults the final prompt to Cancel and rechecks
-  disk identity before writing.
-- Erase mode creates a 4 GiB ESP and one LUKS2 Btrfs volume with separate subvolumes for home, logs, the package cache and
-  snapshots, so a rollback keeps your files.
-- Alongside mode uses only existing unallocated space, keeps the old system bootable from Limine, and refuses BitLocker,
-  dynamic disks, BIOS boot and damaged GPT before changing anything.
-- You unlock the disk at a graphical prompt that lets you retry a mistyped passphrase and falls back to text. Encrypted
-  swap, chosen with one installer question, powers hibernate and resume.
-- You log in from the Dux greeter straight into Niri, with the GNOME keyring already unlocked, so browsers ask for no
-  second password.
-- PDFs open in Papers, images in Loupe, video in Celluloid, audio in Decibels, links in Chromium and folders in Dux Files.
-- Picking light or dark in Dux switches GTK, Qt and Chromium together, and file pickers open the floating Dux Files dialog.
-- Closing the lid suspends the laptop when undocked and keeps it running on an external display when docked. The screen
-  locks before suspend and after 10 idle minutes.
-- The firewall drops unsolicited inbound traffic and still lets printer discovery, `.local` names, hotspots and Tailscale
-  work.
-- Every package change takes a snapshot that you can boot from Limine and restore without touching your home directory.
-- Updates come from signed repositories, ours first. Dux shows an update button only when updates are waiting.
-- Your settings in `~/.config/niri/overrides.kdl` and Dux Settings survive updates, which only change the defaults.
+- A complete desktop installed from the USB stick. No internet connection is needed during installation.
+- The whole system on an encrypted disk. You type the disk passphrase at a graphical prompt when the computer starts.
+- A graphical login screen that starts Niri and unlocks your saved passwords (GNOME Keyring), so browsers don't
+  ask for a second password.
+- Apps that open the right files: Papers for PDFs, Loupe for images, Celluloid for video, Decibels for audio,
+  Chromium for links and Dux Files for folders.
+- One light and dark switch in Dux that also changes GTK apps, Qt apps and Chromium.
+- A snapshot before every package change. If an update breaks something, start the previous snapshot from the boot
+  menu and restore it. Your home folder isn't rolled back.
+- An update button next to the clock that appears when a new arch-niri-dux release is out.
+- Laptop lid handling: closing the lid suspends when undocked and keeps running on an external display when
+  docked. The screen locks before suspend and after 10 idle minutes.
+- A firewall that blocks unsolicited incoming connections and still lets printer discovery, `.local` names and
+  Tailscale work.
+- Optional dual boot: the installer can use free space next to Windows or another Linux and keep it in the boot menu.
 
-Every release installs in a VM and passes the [acceptance checks](VERIFICATION.md) first, from disk unlock
-through suspend, updates and snapshot restore.
+| | |
+| --- | --- |
+| ![Light mode](docs/screenshots/desktop-light.png) | ![The launcher](docs/screenshots/launcher.png) |
+| Light mode | The launcher (Super+Space) |
+| ![The installer's review screen](docs/screenshots/installer.png) | ![The unlock prompt](docs/screenshots/unlock.png) |
+| The installer's review screen | Unlocking the disk at startup |
 
-## What it isn't
+## Requirements
 
-- It isn't a general Arch installer. It installs this one desktop with these choices.
-- It is young.
-- It isn't frozen. It follows the live Arch repositories and takes two bootloader/snapshot helpers
-  (`limine-mkinitcpio-hook`, `limine-snapper-sync`) and the NVIDIA 580xx driver from the Omarchy
-  repository (an opinionated Arch distro's package source). If an update breaks boot, boot the previous snapshot from Limine and restore;
-  your home directory is kept.
+- A 64-bit Intel or AMD computer (x86_64) that boots in UEFI mode.
+- Secure Boot turned off in the firmware settings. Support for it is tracked in
+  [#49](https://github.com/abdulrahman-aj/arch-niri-dux/issues/49).
+- A disk of at least 32 GiB. The installer's automatic swap for hibernation needs RAM plus 31 GiB in total, for
+  example 47 GiB with 16 GiB of RAM. Choose a smaller swap or no swap to fit a 32 GiB disk.
+- A USB stick of at least 8 GB.
+- Intel and AMD graphics need no extra setup. NVIDIA cards: see [NVIDIA graphics](INSTALL.md#nvidia-graphics).
 
 ## Install
 
-Requirements: x86_64 UEFI, ≥32 GiB disk (auto swap needs RAM plus 31 GiB), Secure Boot off. Alongside keeps your existing OS; it only uses
-unallocated space and never resizes, moves or formats existing partitions.
+1. Download the ISO and check its signature.
+2. Write it to a USB stick.
+3. Turn off Secure Boot and start the computer from the USB stick.
+4. Answer the installer's questions. A summary of every choice comes before it writes anything to disk.
+5. Remove the USB stick, restart, unlock the disk and log in.
 
-1. Get the ISO. Build it with `make iso` (see [BUILDING.md](BUILDING.md)), or [verify a prebuilt
-   ISO](#verify-a-prebuilt-iso) that someone gave you.
-2. Write it to a USB drive and boot it in UEFI mode with Secure Boot off. Its boot menu waits one
-   second (press any key to stay in it), then the installer starts.
-3. Follow the terminal wizard (disk, alongside region and existing OS if used, keymap, timezone, username,
-   hostname, swap, graphics driver on NVIDIA machines, disk and login passphrases). **Erase mode erases the selected disk.** Alongside mode asks
-   you to pick an unallocated GPT region. See [supported layouts](ALONGSIDE.md). A summary comes before
-   anything is written. While it installs, the full output goes to `/var/log/arch-niri-install.log` on the
-   live system.
-4. When the installer says it is done, remove the USB drive and press Enter to reboot. Unlock the disk in the
-   graphical prompt and log in. Press Esc to show boot messages. A text prompt appears if graphics are
-   unavailable.
+The [install guide](INSTALL.md) walks through each step.
 
-Super+Return opens a terminal, Super+Space opens the launcher, and Super+Alt+L locks the screen.
+## First steps
 
-NVIDIA support is experimental and untested on real hardware. When the installer finds an NVIDIA card it offers
-NVIDIA's driver (the default) or the open-source Nouveau driver: `nvidia-open` for Turing (RTX 20, GTX 16) and newer,
-the 580xx driver for Maxwell, Pascal and Volta (GTX 900, GTX 1000), whose module builds during installation. Kepler
-and older cards keep Nouveau. If the driver fails, reinstall and pick Nouveau. See [NVIDIA](desktop/README.md#nvidia)
-for adding the driver later.
+The Super key is the Windows key on most keyboards.
 
-The installer offers automatic or custom encrypted swap, or no hibernation. With swap, use
-`systemctl hibernate`. Closing the lid suspends the laptop when it is undocked. Docked, it keeps running on
-the external display.
+| Keys | Action |
+| --- | --- |
+| Super+Space | Open the launcher |
+| Super+Return | Open a terminal |
+| Super+Comma | Open Dux Settings |
+| Super+Shift+/ | Show all keyboard shortcuts |
+| Super+Left, Super+Right | Move between windows |
+| Super+Q | Close the window |
+| Super+Alt+L | Lock the screen |
 
-### Verify a prebuilt ISO
+Connect to Wi-Fi from the network icon in the bar. Change the wallpaper, light or dark mode, the bar and the
+keyboard shortcuts in Dux Settings.
 
-If someone gave you `arch-niri-dux-0.3.2-x86_64.iso`, verify it before flashing. Get `SHA256SUMS` and
-`SHA256SUMS.sig` from the same person, all three files together. Download the public key separately from
-this repository,
-[`keys/integration-signing.gpg`](https://raw.githubusercontent.com/abdulrahman-aj/arch-niri-dux/v0.3.2-1/keys/integration-signing.gpg),
-and save it as `integration-signing.gpg` next to those files. Take these instructions from this repository,
-not from whoever sent the ISO. A public key that arrives with the ISO proves nothing on its own.
+If you chose swap during installation, hibernate with `systemctl hibernate`.
 
-On Linux with GnuPG and GNU coreutils, run this in that directory:
+Apps come from the Arch repositories. Search with `pacman -Ss <name>` and install with `sudo pacman -S <package>`. No
+Flatpak or AUR helper comes preinstalled; you can add either yourself.
 
-```sh
-echo 'd296f2efe406b0172b0006fb98e9e515ef1e9cf69dc63e6d6694cf572886fe0f  integration-signing.gpg' |
-  sha256sum --check --strict &&
-gpgv --keyring ./integration-signing.gpg SHA256SUMS.sig SHA256SUMS &&
-sha256sum --check --strict SHA256SUMS
-```
+To change a Niri setting, put it in `~/.config/niri/overrides.kdl`. That file and your Dux Settings choices survive
+updates.
 
-Flash the ISO only if every command succeeds, including a good signature and
-`arch-niri-dux-0.3.2-x86_64.iso: OK`. The first command checks the whole public key against these
-instructions. The signature shows the project released these exact ISO bytes. It does not show that CI
-built or reproduced them.
+## Updates
 
-Make sure it is the release you meant to install, because signatures don't stop someone from handing you an
-older one. `gpgv` doesn't check key expiry or revocation, so follow any [key recovery
-advisory](keys/RECOVERY.md#iso-verification-and-recovery) before installing.
+When a new arch-niri-dux release is out, an update button appears next to the clock:
 
-## Update
+![The update button next to the clock](docs/screenshots/update-button.png)
 
-Click the update button next to the clock when it appears, or run `sudo pacman -Syu`. Migrations that an update
-brings run right after it finishes, or at the next boot.
+Click it, then Update All. This updates every package on the system, Arch's as well as ours. You can also update
+from a terminal at any time with `sudo pacman -Syu`.
 
-If the first update on an older install fails on a new packager key, refresh the keyring first with
-`sudo pacman -Sy archlinux-keyring && sudo pacman -Su`.
+arch-niri-dux follows Arch Linux as a rolling release, so packages update continuously instead of in yearly
+versions. Every update is signed, and the system takes a snapshot before it changes anything.
 
-## Recover
-
-Boot a working snapshot from the Limine menu, log in, and run:
+If an update fails because of a new Arch packager key, refresh the keyring first:
 
 ```sh
-sudo limine-snapper-restore
+sudo pacman -Sy archlinux-keyring && sudo pacman -Su
 ```
 
-Restore it and reboot into the normal entry. A restore rolls back everything outside the separate
-subvolumes: the root system plus `/var/lib` (databases, Docker/Podman, libvirt images, system Flatpaks),
-`/root`, `/srv`, `/opt` and `/usr/local`. It keeps `/home`, `/var/log` and the package cache
-(`/var/cache/pacman/pkg`), which live on their own subvolumes.
+### Undo a bad update
 
-Upstream restore keeps the replaced root as a "backup" boot entry (see
-`/usr/share/doc/limine-snapper-sync/README.md`), so you can boot back if the restore was wrong.
-The backup is a snapper snapshot with no cleanup algorithm, so snapper's number cleanup leaves it
-alone; delete it manually with `sudo snapper -c root delete <id>` once you no longer need it.
+1. Restart. In the boot menu, choose a snapshot from before the update.
+2. Log in and run `sudo limine-snapper-restore`.
+3. Restart into the normal entry.
+4. Run a full update (`sudo pacman -Syu`) before installing anything else. An older snapshot may still trust signing
+   keys that were revoked since.
 
-After restoring an older snapshot, run a full system update before installing anything else,
-because the restored system may trust signing keys that were revoked after the snapshot. The [snapshot
-policy](desktop/README.md#system-policy) covers transaction snapshots and other safeguards.
+A restore rolls back the system, including `/var/lib` (databases, Docker and Podman, libvirt images, system
+Flatpaks), `/root`, `/srv`, `/opt` and `/usr/local`. It keeps `/home`, `/var/log` and the package cache, which live
+on their own Btrfs subvolumes.
 
-### If the boot menu doesn't appear
+The restore keeps the system it replaced as a "backup" entry in the boot menu, in case you restored the wrong
+snapshot. Snapper's cleanup leaves that backup alone. Delete it with `sudo snapper -c root delete <id>` once you
+no longer need it. The [snapshot policy](desktop/README.md#system-policy) covers what else snapshots protect.
 
-Boot the ISO, unlock the disk, mount the system and reinstall the bootloader from the ISO terminal.
-Replace `/dev/<encrypted-part>` with the LUKS partition and `/dev/<esp-part>` with the EFI partition
-(use `lsblk` to find them):
+<details>
+<summary>If the boot menu doesn't appear</summary>
+
+Start the computer from the USB stick, unlock the disk, mount the system and reinstall the boot loader from the
+live system's terminal. Replace `/dev/<encrypted-part>` with the encrypted partition and `/dev/<esp-part>` with the
+EFI partition; `lsblk` lists them.
 
 ```sh
 cryptsetup open /dev/<encrypted-part> dux-root
@@ -151,10 +134,39 @@ exit
 reboot
 ```
 
-`pacman -S` needs network; the reinstall triggers the initramfs and boot-menu rebuild.
+`pacman -S` needs a network connection. Reinstalling these packages also rebuilds the boot image and the boot menu.
 
-## Build and contribute
+</details>
 
-[BUILDING.md](BUILDING.md) covers building the ISO and running the VM tests. [Verification](VERIFICATION.md)
-records what the tests cover and which hardware checks remain. Open work lives in [GitHub
-issues](https://github.com/abdulrahman-aj/arch-niri-dux/issues).
+## Known limits
+
+- The project is young and has had little testing on physical machines. Each release passes the
+  [automated tests](VERIFICATION.md) in a virtual machine first.
+- Only x86_64 computers in UEFI mode. Secure Boot must be off
+  ([#49](https://github.com/abdulrahman-aj/arch-niri-dux/issues/49)).
+- NVIDIA support is experimental and untested on real hardware.
+- Discord screen sharing closes right away
+  ([#60](https://github.com/abdulrahman-aj/arch-niri-dux/issues/60)). Screen sharing in Chromium works.
+- Dual boot needs free space that already exists on the disk that holds your other system's boot files. The
+  installer never resizes partitions, and it can't use free space on a second disk
+  ([#99](https://github.com/abdulrahman-aj/arch-niri-dux/issues/99)).
+- It isn't a general Arch installer. It installs this one desktop with these choices.
+- Most packages come straight from Arch. A few boot helpers and the older NVIDIA driver come from
+  [Omarchy](https://omarchy.org)'s repository. This project checks and re-signs those copies.
+
+## Get help
+
+Search the [issues](https://github.com/abdulrahman-aj/arch-niri-dux/issues), then
+[open a bug report](https://github.com/abdulrahman-aj/arch-niri-dux/issues/new?template=bug.yml). Include your
+arch-niri-dux version (`pacman -Q arch-niri-dux`) and your hardware.
+
+## Development
+
+- [BUILDING.md](BUILDING.md): build the ISO and try it in a virtual machine.
+- [VERIFICATION.md](VERIFICATION.md): what the automated tests cover, and which checks still need real hardware.
+- [packages/RELEASING.md](packages/RELEASING.md): how releases are published and signed.
+- [AGENTS.md](AGENTS.md): rules for contributors and coding agents.
+
+Built on [Arch Linux](https://archlinux.org), [Niri](https://github.com/YaLTeR/niri),
+[Dux](https://github.com/duxlabs-dev), [Limine](https://limine-bootloader.org) and
+[snapper](http://snapper.io).

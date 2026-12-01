@@ -171,8 +171,18 @@ Drive the kept VM with `python3 -m tools.vm.console` (one driver at a time):
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug click <x_frac> <y_frac>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug key <qcode> [<qcode>...]  # several keys press as one chord
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug probe <module> <function>
+./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug stage <apps|pdf|browser>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug poweroff
 ```
+
+`stage` reruns one full-verify stage against the kept guest, using host code
+from the checkout. On a verify-fast VM, apps (~100 s), pdf and browser
+(~8 s each) pass. Desktop and camera check first-run state that the fixture
+already used up (the verification calendar exists, camera permission is
+granted), so rerun those only on a full-verify guest that failed before that
+step. Guest code runs from the copy staged at start: after editing a probe or
+helper, copy it to the same path under `out/debug/` (e.g.
+`out/debug/tools/verification/probes/pdf.py`) before rerunning.
 
 Per iteration there is no ISO rebuild, reinstall or scheduler wait. The
 evidence directory is mounted in the guest at `/run/verify`, so copy a changed

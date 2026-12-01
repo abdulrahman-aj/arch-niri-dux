@@ -5,7 +5,6 @@ import subprocess
 import tempfile
 import unittest
 
-from tests.git_isolation import check_git_output, run_git, sanitized_env
 from tests.fake_commands import mark
 
 
@@ -17,22 +16,25 @@ class PublisherCheckoutTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             checkout = root / 'checkout'
-            run_git('init', '--quiet', str(checkout), cwd=root, check=True)
-            run_git(
-                '-c',
-                'user.name=Fixture',
-                '-c',
-                'user.email=fixture@example.invalid',
-                'commit',
-                '--quiet',
-                '--allow-empty',
-                '-m',
-                'Release fixture',
+            subprocess.run(['git', 'init', '--quiet', str(checkout)], cwd=root, check=True)
+            subprocess.run(
+                [
+                    'git',
+                    '-c',
+                    'user.name=Fixture',
+                    '-c',
+                    'user.email=fixture@example.invalid',
+                    'commit',
+                    '--quiet',
+                    '--allow-empty',
+                    '-m',
+                    'Release fixture',
+                ],
                 cwd=checkout,
                 check=True,
             )
-            commit = check_git_output('rev-parse', 'HEAD', cwd=checkout, text=True).strip()
-            run_git('update-ref', 'refs/remotes/origin/main', commit, cwd=checkout, check=True)
+            commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=checkout, text=True).strip()
+            subprocess.run(['git', 'update-ref', 'refs/remotes/origin/main', commit], cwd=checkout, check=True)
             commands = root / 'bin'
             commands.mkdir()
             gh = commands / 'gh'
@@ -47,18 +49,15 @@ class PublisherCheckoutTests(unittest.TestCase):
                 target = commands / name
                 if not target.exists():
                     target.symlink_to(shutil.which(name))
-            environment = sanitized_env(
-                os.environ
-                | {
-                    'PATH': str(commands),
-                    'GIT_CONFIG_GLOBAL': '/dev/null',
-                    'GIT_CONFIG_NOSYSTEM': '1',
-                    'GITHUB_REF_NAME': 'v0.1.0-2',
-                    'LC_ALL': 'C',
-                    'GITHUB_SHA': commit,
-                    'GITHUB_REPOSITORY': 'abdulrahman-aj/arch-niri-dux',
-                }
-            )
+            environment = os.environ | {
+                'PATH': str(commands),
+                'GIT_CONFIG_GLOBAL': '/dev/null',
+                'GIT_CONFIG_NOSYSTEM': '1',
+                'GITHUB_REF_NAME': 'v0.1.0-2',
+                'LC_ALL': 'C',
+                'GITHUB_SHA': commit,
+                'GITHUB_REPOSITORY': 'abdulrahman-aj/arch-niri-dux',
+            }
             environment.pop('SUDO_UID', None)
             # Match Actions: the publisher runs as root, but checkout files have
             # another UID. Fakeroot changes metadata only within this temp fixture.
@@ -127,17 +126,14 @@ esac
                     target = commands / name
                     if not target.exists():
                         target.symlink_to(shutil.which(name))
-                environment = sanitized_env(
-                    os.environ
-                    | {
-                        'PATH': str(commands),
-                        'TMPDIR': str(scratch),
-                        'GITHUB_REF_NAME': 'v0.1.0-2',
-                        'GITHUB_SHA': 'a' * 40,
-                        'GITHUB_REPOSITORY': 'abdulrahman-aj/arch-niri-dux',
-                        'FAIL_STAGE': stage,
-                    }
-                )
+                environment = os.environ | {
+                    'PATH': str(commands),
+                    'TMPDIR': str(scratch),
+                    'GITHUB_REF_NAME': 'v0.1.0-2',
+                    'GITHUB_SHA': 'a' * 40,
+                    'GITHUB_REPOSITORY': 'abdulrahman-aj/arch-niri-dux',
+                    'FAIL_STAGE': stage,
+                }
                 result = subprocess.run(
                     [
                         'bash',

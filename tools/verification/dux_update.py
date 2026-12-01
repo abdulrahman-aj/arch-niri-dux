@@ -12,7 +12,9 @@ Dux's own check finds the newer arch-niri-dux, with no rescan or visibility
 workaround. The host clicks the button, sends Update All's request, types the
 password into Dux's real authentication dialog, and checks the installed
 release end to end. Dux runs `pkexec pacman -Syu --needed --noconfirm`
-through its pacman backend because no AUR helper is installed.
+through its pacman backend because no AUR helper is installed. A last check
+installs the next release with pacman outside Dux and requires the button
+to clear within seconds.
 """
 
 import subprocess
@@ -104,3 +106,5 @@ def verify(vm, passed):
     vm.chord('ret')
     probe(vm, 'dux_update', 'check', timeout=420)
     passed("The bar button opened Dux's updater, which installed the offered release")
+    probe(vm, 'dux_update', 'outside', timeout=300)
+    passed('A pacman -Syu outside Dux cleared the button within seconds')

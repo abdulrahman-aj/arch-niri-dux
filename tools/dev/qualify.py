@@ -40,7 +40,6 @@ TIERS = (
             'archiso/',
             'tools/build/',
             'tools/release/',
-            'tools/fixtures/',
             'tools/packages/',
             'keys/',
             'packages/RELEASING.md',
@@ -50,11 +49,20 @@ TIERS = (
 )
 TIER_NAMES = tuple(name for name, _, _ in TIERS)
 TIER_STEPS = {name: list(tier_steps) for name, _, tier_steps in TIERS}
-# Installer storage and alongside code need the real dual-boot runs.
-ALONGSIDE_PATTERNS = ('installer/storage.py', 'tools/fixtures/', '*alongside*')
+# Alongside-specific code the dual-boot runs execute. Shared install code
+# (scenarios/install.py, installer/install.py) is left out to keep these ~21 min
+# runs for storage changes. Tests, docs and fixture provisioning don't run there;
+# a provisioning change needs a real make provision-alongside.
+ALONGSIDE_PATTERNS = ('installer/storage.py', 'tools/fixtures/windows.py', 'tools/verification/*alongside*')
 ALONGSIDE_STEPS = ['alongside-linux', 'alongside-windows']
-# VM steps take an evidence directory and leave a marker file on success.
-STEP_MARKERS = {'verify': 'ACCEPTANCE-PASSED', 'verify-fast': 'FAST-PASSED'}
+# VM steps take an evidence directory and leave a marker file on success. A step
+# passes only with exit 0 and its marker: a dropped dispatch can exit 0 having run nothing.
+STEP_MARKERS = {
+    'verify': 'ACCEPTANCE-PASSED',
+    'verify-fast': 'FAST-PASSED',
+    'alongside-linux': 'SUCCESS',
+    'alongside-windows': 'SUCCESS',
+}
 
 
 @dataclass
@@ -63,6 +71,11 @@ class StepResult:
     argv: list
     code: int
     seconds: float
+    missing_marker: str | None = None
+
+    @property
+    def failed(self):
+        return self.code != 0 or self.missing_marker is not None
 
 
 def _matches(patterns, path):
@@ -175,9 +188,7 @@ def command_for(step, evidence_dir, forward, iso=None, fixtures=None):
     """Build the make argv for a step; alongside commands need the fresh ISO."""
     if step in ('lint', 'test', 'iso-development'):
         return ['make', step]
-    args = list(forward)
-    if not any(arg == '--directory' or arg.startswith('--directory=') for arg in args):
-        args += ['--directory', str(evidence_dir / step)]
+    args = [*forward, '--directory', str(evidence_dir / step)]
     if step in ('verify-fast', 'verify'):
         target = step
     elif step in ALONGSIDE_STEPS:
@@ -228,8 +239,10 @@ def execute(steps, evidence_dir, forward, fixtures, runner=run_command, resolve_
         argv = command_for(step, evidence_dir, forward, iso=iso, fixtures=fixtures)
         start = time.monotonic()
         code = runner(argv, evidence_dir / f'{step}.log')
-        results.append(StepResult(step, argv, code, time.monotonic() - start))
-        if code != 0:
+        marker = STEP_MARKERS.get(step)
+        missing = marker if marker and not (evidence_dir / step / marker).is_file() else None
+        results.append(StepResult(step, argv, code, time.monotonic() - start, missing))
+        if results[-1].failed:
             break
     return results
 
@@ -245,11 +258,12 @@ def format_plan(sha, tier, reason, steps, evidence_dir, forward, fixtures):
 def write_evidence(evidence_dir, sha, tier, reason, results, end=None):
     """Write the short Markdown summary a worker pastes into the PR."""
     total = sum(result.seconds for result in results)
-    failed = next((result for result in results if result.code != 0), None)
+    failed = next((result for result in results if result.failed), None)
     if failed is None:
         outcome = f'PASS, {len(results)} steps in {total:.0f}s'
     else:
-        outcome = f'FAIL at {failed.step} (exit {failed.code}) after {total:.0f}s'
+        missing = f', {failed.missing_marker} missing' if failed.missing_marker else ''
+        outcome = f'FAIL at {failed.step} (exit {failed.code}{missing}) after {total:.0f}s'
     lines = [
         '# Qualification evidence',
         '',
@@ -266,11 +280,11 @@ def write_evidence(evidence_dir, sha, tier, reason, results, end=None):
         f'- Step logs: {_display(evidence_dir)}/',
     ]
     for result in results:
-        marker = STEP_MARKERS.get(result.step, 'SUCCESS' if result.step in ALONGSIDE_STEPS else None)
+        marker = STEP_MARKERS.get(result.step)
         if marker is None:
             continue
-        present = (evidence_dir / result.step / marker).is_file()
-        lines.append(f'- {_display(evidence_dir / result.step)} ({marker} {"present" if present else "missing"})')
+        state = 'missing' if result.missing_marker else 'present'
+        lines.append(f'- {_display(evidence_dir / result.step)} ({marker} {state})')
     if end is not None and end != sha:
         lines += ['', f'HEAD moved during qualification ({sha} -> {end}); this evidence spans two commits.']
     (evidence_dir / 'EVIDENCE.md').write_text('\n'.join(lines) + '\n')
@@ -292,6 +306,8 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args, forward = parse_args(argv)
+    if any(arg == '--directory' or arg.startswith('--directory=') for arg in forward):
+        raise SystemExit('refusing --directory: qualify keeps step evidence under out/qualify/<head>/')
     check_clean(git('status', '--porcelain'))
     sha = git('rev-parse', 'HEAD').strip()
     files = changed_files()
@@ -307,8 +323,8 @@ def main(argv=None):
     write_evidence(evidence_dir, sha, tier, reason, results, end=end)
     if end != sha:
         raise SystemExit(f'HEAD moved during qualification ({sha} -> {end}); see {evidence_dir}/EVIDENCE.md')
-    failed = next((result for result in results if result.code != 0), None)
-    return failed.code if failed is not None else 0
+    failed = next((result for result in results if result.failed), None)
+    return 0 if failed is None else failed.code or 1
 
 
 if __name__ == '__main__':
