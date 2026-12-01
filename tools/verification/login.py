@@ -30,7 +30,11 @@ def click_screen_text(vm, path, phrase):
     output = subprocess.check_output(
         ['tesseract', str(path), 'stdout', '--psm', '11', 'tsv'], text=True, stderr=subprocess.DEVNULL
     )
-    words = [row for row in csv.DictReader(output.splitlines(), delimiter='\t') if row.get('text', '').strip()]
+    # Tesseract's TSV is unquoted. An OCR word that starts with a quote (the
+    # page's JSON, or Chromium's File chip read as '"@File') would otherwise
+    # open a csv quoted field and swallow the words after it.
+    rows = csv.DictReader(output.splitlines(), delimiter='\t', quoting=csv.QUOTE_NONE)
+    words = [row for row in rows if row.get('text', '').strip()]
     target = phrase.casefold().split()
     width, height = png_dimensions(path)
     for index in range(len(words) - len(target) + 1):
