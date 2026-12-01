@@ -5,4 +5,6 @@ binds {
     Mod+Alt+Space hotkey-overlay-title="Desktop Menu" { spawn "arch-niri-dux-menu"; }
     // Next to Dux's Print screenshot chords; a second press stops and saves.
     Shift+Print hotkey-overlay-title="Screen Recording: Start/Stop" { spawn "arch-niri-dux-screenrecord"; }
+    // Omarchy's emoji chord; ":e" is the emoji launcher plugin's trigger.
+    Mod+Ctrl+E hotkey-overlay-title="Emoji Picker" { spawn "dms" "ipc" "call" "spotlight" "toggleQuery" ":e "; }
 }

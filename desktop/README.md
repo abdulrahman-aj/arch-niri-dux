@@ -34,6 +34,25 @@ layout and input files stay local, so Dux Settings keeps controlling them.
 Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
 Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
 settings pages; Escape steps back a level, and a second press closes it.
+The rows live in one table in that script. The `archNiriDuxMenu` launcher
+plugin lists the table's runnable rows (`arch-niri-dux-menu --list`, with live
+toggle state), so typing a row's name in the launcher (Mod+Space) finds it, or
+`>` lists them all, and a new menu row is searchable with no second edit.
+New accounts rank these rows after matching apps but above Dux's Settings
+and clipboard results (`config.d/00-arch-niri-dux-menu-search.json`).
+Existing accounts can enable "Desktop Menu" in Settings › Plugins; their
+Settings results stay first.
+
+Mod+Ctrl+E (or Capture › Pick an emoji) opens the launcher on the emoji
+plugin (`:e`). Enter copies the pick; Shift+Enter pastes it into the focused
+window. New accounts enable the plugin and keep emoji out of ordinary launcher
+searches; existing accounts enable "Emoji & Unicode Launcher" in Settings ›
+Plugins. `dms-plugins/emojiLauncher` is devnullvoid/dms-emoji-launcher 1.7.4
+(commit `cd7bbba`, MIT) from Dux's plugin registry, vendored so the ISO ships
+it offline: its runtime files verbatim, without the upstream data/, scripts/,
+tests/, README, AGENTS.md, .github/ and screenshot. Dux counts it as an
+installed system plugin, so its updates come with this package, not the
+registry.
 
 Shift+Print, or Capture in the menu, starts `arch-niri-dux-screenrecord`
 (screen, region or screen with audio); Shift+Print or the menu's first row

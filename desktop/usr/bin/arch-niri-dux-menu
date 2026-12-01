@@ -3,140 +3,119 @@
 # Dux's launcher draws each level (`dms dmenu`); rows open Dux's own panels and
 # settings pages, so the menu adds a path to features rather than new ones.
 # Escape in a submenu returns to the top level; Escape there closes the menu.
+# `--list` prints the rows that run something, with live state, for the Dux
+# launcher plugin that makes them searchable (archNiriDuxMenu).
 set -u
 
-ipc() { dms ipc call "$@" >/dev/null; }
-
-open_url() { setsid -f xdg-open "$1" >/dev/null 2>&1; }
-
-# A row is "Label|material-icon", plus "|on" for a toggle that is on. The
-# label is what dmenu prints back; an on row is highlighted and checked.
-rows() {
-    local row label glyph state
-    for row; do
-        IFS='|' read -r label glyph state <<<"${row}"
-        if [[ ${state} == on ]]; then
-            printf '%s\0icon\x1fmaterial:%s\x1factive\x1ftrue\x1fdisplay\x1f%s  ✓\n' "${label}" "${glyph}" "${label}"
-        else
-            printf '%s\0icon\x1fmaterial:%s\n' "${label}" "${glyph}"
-        fi
-    done
-}
-
-# menu PROMPT ICON ROW... sets REPLY to the chosen label, or empty on Escape.
-menu() {
-    local prompt=$1 icon=$2
-    shift 2
-    # Only printf runs in rows; dmenu's status (Escape) is the one that matters.
-    # shellcheck disable=SC2312
-    REPLY=$(rows "$@" | dms dmenu --no-custom --disable-history -p "${prompt}" --icon "${icon}") || REPLY=''
-}
+# Every row, in menu order: "menu|label|material icon|command|status command",
+# split on | (so no field may contain one).
+# An empty menu is the top level. A row with no command opens the submenu named
+# by its label. A status command marks a toggle row on (see is_on). Both the
+# menu and `--list` read this table, so a row added here is searchable too.
+# Commands exec: a region pick outlives the menu, and a second press kills
+# menu shells.
+ROWS='
+|Apps|apps|dms ipc call spotlight openWith apps|
+|Learn|school||
+|Capture|screenshot_region||
+|Toggle|toggle_on||
+|Style|palette||
+|Setup|tune||
+|Update|system_update|dms ipc call settings openWith updater|
+|About|info|dms ipc call settings openWith about|
+|System|power_settings_new|dms ipc call powermenu open|
+Learn|Keybindings|keyboard|dms ipc call keybinds open niri|
+Learn|Welcome tour|waving_hand|dms ipc call welcome open|
+Learn|Niri manual|menu_book|xdg-open https://niri-wm.github.io/niri/|
+Learn|Arch Wiki|menu_book|xdg-open https://wiki.archlinux.org/|
+Learn|Arch Niri Dux|menu_book|xdg-open https://github.com/abdulrahman-aj/arch-niri-dux#readme|
+Capture|Screenshot region|screenshot_region|dms screenshot|
+Capture|Screenshot window|select_window|dms screenshot window|
+Capture|Screenshot screen|fullscreen|dms screenshot full|
+Capture|Record screen|videocam|arch-niri-dux-screenrecord screen|
+Capture|Record region|screen_record|arch-niri-dux-screenrecord region|
+Capture|Record screen with audio|mic|arch-niri-dux-screenrecord screen audio|
+Capture|Pick a color|colorize|dms ipc call color-picker toggle|
+Capture|Pick an emoji|emoji_emotions|dms ipc call spotlight openQuery ":e "|
+Toggle|Night light|nightlight|dms ipc call night toggle|dms ipc call night status
+Toggle|Do not disturb|do_not_disturb_on|dms ipc call notifications toggleDoNotDisturb|dms ipc call notifications getDoNotDisturb
+Toggle|Stay awake|coffee|dms ipc call inhibit toggle|dms ipc call inhibit status
+Toggle|Dark mode|dark_mode|dms ipc call theme toggle|dms ipc call theme getMode
+Style|Wallpaper|wallpaper|dms ipc call dash open wallpaper|
+Style|Theme and colors|palette|dms ipc call settings openWith theme|
+Style|Bar|toolbar|dms ipc call settings openWith dankbar|
+Setup|Displays|monitor|dms ipc call settings openWith displays|
+Setup|Network|wifi|dms ipc call settings openWith network|
+Setup|Bluetooth|bluetooth|dms ipc call control-center openWith bluetooth|
+Setup|Sound|volume_up|dms ipc call settings openWith audio|
+Setup|Keyboard shortcuts|keyboard|dms ipc call settings openWith keybinds|
+Setup|Default apps|apps|dms ipc call settings openWith default_apps|
+Setup|All settings|settings|dms ipc call settings open|
+Setup|Diagnose|stethoscope|dms ipc call welcome doctor|
+'
 
 # Prints "on" when a Dux status query reports the feature enabled.
 is_on() {
     local status
-    status=$(dms ipc call "$@" 2>/dev/null) || return 0
+    [[ -n $1 ]] || return 0
+    status=$(bash -c "$1" 2>/dev/null) || return 0
     case ${status} in true | dark | *enabled*) echo on ;; *) ;; esac
 }
 
-main_menu() {
-    # While recording, the first row stops it, so stopping is one Enter away.
-    local stop=()
-    arch-niri-dux-screenrecord status && stop=('Stop recording|stop_circle')
-    menu Go apps "${stop[@]}" \
-        'Apps|apps' 'Learn|school' 'Capture|screenshot_region' 'Toggle|toggle_on' \
-        'Style|palette' 'Setup|tune' 'Update|system_update' 'About|info' 'System|power_settings_new'
-    case ${REPLY} in
-        'Stop recording') exec arch-niri-dux-screenrecord stop ;;
-        Apps) ipc spotlight openWith apps ;;
-        Learn) learn_menu ;;
-        Capture) capture_menu ;;
-        Toggle) toggle_menu ;;
-        Style) style_menu ;;
-        Setup) setup_menu ;;
-        Update) ipc settings openWith updater ;;
-        About) ipc settings openWith about ;;
-        System) ipc powermenu open ;;
-        *) ;;
-    esac
+# rows MENU prints that menu's rows; `rows --all` prints every row that runs
+# something. Each line is "menu|label|icon|command|state".
+rows() {
+    local parent label icon command status state
+    # While recording, the top level's first row stops it, so stopping is one
+    # Enter away. It is not in ROWS because it shows only while recording.
+    if [[ -z $1 || $1 == --all ]] && arch-niri-dux-screenrecord status; then
+        printf '|Stop recording|stop_circle|arch-niri-dux-screenrecord stop|\n'
+    fi
+    while IFS='|' read -r parent label icon command status; do
+        [[ -n ${label} ]] || continue
+        if [[ $1 == --all ]]; then
+            [[ -n ${command} ]] || continue
+        else
+            [[ ${parent} == "$1" ]] || continue
+        fi
+        state=$(is_on "${status}")
+        printf '%s|%s|%s|%s|%s\n' "${parent}" "${label}" "${icon}" "${command}" "${state}"
+    done <<<"${ROWS}"
 }
 
-learn_menu() {
-    menu Learn school \
-        'Keybindings|keyboard' 'Welcome tour|waving_hand' 'Niri manual|menu_book' \
-        'Arch Wiki|menu_book' 'Arch Niri Dux|menu_book'
-    case ${REPLY} in
-        Keybindings) ipc keybinds open niri ;;
-        'Welcome tour') ipc welcome open ;;
-        'Niri manual') open_url https://niri-wm.github.io/niri/ ;;
-        'Arch Wiki') open_url https://wiki.archlinux.org/ ;;
-        'Arch Niri Dux') open_url https://github.com/abdulrahman-aj/arch-niri-dux#readme ;;
-        *) main_menu ;;
-    esac
+# dmenu rows: the label is what dmenu prints back; an on row is highlighted
+# and checked.
+dmenu_rows() {
+    local parent label icon command state
+    while IFS='|' read -r parent label icon command state; do
+        if [[ ${state} == on ]]; then
+            printf '%s\0icon\x1fmaterial:%s\x1factive\x1ftrue\x1fdisplay\x1f%s  ✓\n' "${label}" "${icon}" "${label}"
+        else
+            printf '%s\0icon\x1fmaterial:%s\n' "${label}" "${icon}"
+        fi
+    done
 }
 
-capture_menu() {
-    menu Capture screenshot_region \
-        'Screenshot region|screenshot_region' 'Screenshot window|select_window' \
-        'Screenshot screen|fullscreen' 'Record screen|videocam' 'Record region|screen_record' \
-        'Record screen with audio|mic' 'Pick a color|colorize'
-    case ${REPLY} in
-        # exec: a region pick outlives the menu, and a second press kills menu shells.
-        'Screenshot region') exec dms screenshot ;;
-        'Screenshot window') exec dms screenshot window ;;
-        'Screenshot screen') exec dms screenshot full ;;
-        'Record screen') exec arch-niri-dux-screenrecord screen ;;
-        'Record region') exec arch-niri-dux-screenrecord region ;;
-        'Record screen with audio') exec arch-niri-dux-screenrecord screen audio ;;
-        'Pick a color') ipc color-picker toggle ;;
-        *) main_menu ;;
-    esac
-}
-
-# Toggle rows read live state, so the menu marks what is on now.
-toggle_menu() {
-    local night dnd awake dark
-    night=$(is_on night status)
-    dnd=$(is_on notifications getDoNotDisturb)
-    awake=$(is_on inhibit status)
-    dark=$(is_on theme getMode)
-    menu Toggle toggle_on \
-        "Night light|nightlight|${night}" "Do not disturb|do_not_disturb_on|${dnd}" \
-        "Stay awake|coffee|${awake}" "Dark mode|dark_mode|${dark}"
-    case ${REPLY} in
-        'Night light') ipc night toggle ;;
-        'Do not disturb') ipc notifications toggleDoNotDisturb ;;
-        'Stay awake') ipc inhibit toggle ;;
-        'Dark mode') ipc theme toggle ;;
-        *) main_menu ;;
-    esac
-}
-
-style_menu() {
-    menu Style palette 'Wallpaper|wallpaper' 'Theme and colors|palette' 'Bar|toolbar'
-    case ${REPLY} in
-        Wallpaper) ipc dash open wallpaper ;;
-        'Theme and colors') ipc settings openWith theme ;;
-        Bar) ipc settings openWith dankbar ;;
-        *) main_menu ;;
-    esac
-}
-
-setup_menu() {
-    menu Setup tune \
-        'Displays|monitor' 'Network|wifi' 'Bluetooth|bluetooth' 'Sound|volume_up' \
-        'Keyboard shortcuts|keyboard' 'Default apps|apps' 'All settings|settings' 'Diagnose|stethoscope'
-    case ${REPLY} in
-        Displays) ipc settings openWith displays ;;
-        Network) ipc settings openWith network ;;
-        Bluetooth) ipc control-center openWith bluetooth ;;
-        Sound) ipc settings openWith audio ;;
-        'Keyboard shortcuts') ipc settings openWith keybinds ;;
-        'Default apps') ipc settings openWith default_apps ;;
-        'All settings') ipc settings open ;;
-        Diagnose) ipc welcome doctor ;;
-        *) main_menu ;;
-    esac
+# open_menu MENU ICON shows a level and runs, or descends into, the pick.
+open_menu() {
+    local name=$1 icon=$2 listed picked parent label glyph command state
+    listed=$(rows "${name}")
+    # Only printf runs in dmenu_rows; dmenu's status (Escape) is the one that matters.
+    # shellcheck disable=SC2312
+    picked=$(dmenu_rows <<<"${listed}" |
+        dms dmenu --no-custom --disable-history -p "${name:-Go}" --icon "${icon}") || picked=''
+    if [[ -z ${picked} ]]; then
+        [[ -z ${name} ]] || open_menu '' apps
+        return
+    fi
+    while IFS='|' read -r parent label glyph command state; do
+        [[ ${label} == "${picked}" ]] && break
+    done <<<"${listed}"
+    if [[ -z ${command} ]]; then
+        open_menu "${label}" "${glyph}"
+        return
+    fi
+    exec bash -c "${command}" >/dev/null
 }
 
 # A second press closes the open menu, as Omarchy's does. A new dmenu session
@@ -157,8 +136,12 @@ close_open_menu() {
     # kill signals in argument order, so the shells end before their clients.
     # shellcheck disable=SC2086 # A list of PIDs, split on purpose.
     kill ${targets} 2>/dev/null
-    ipc spotlight close
+    dms ipc call spotlight close >/dev/null
     return 0
 }
 
-close_open_menu || main_menu
+if [[ ${1:-} == --list ]]; then
+    rows --all
+else
+    close_open_menu || open_menu '' apps
+fi

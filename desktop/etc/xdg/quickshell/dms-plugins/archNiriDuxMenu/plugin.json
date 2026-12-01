@@ -1,0 +1,13 @@
+{
+    "id": "archNiriDuxMenu",
+    "name": "Desktop Menu",
+    "description": "Finds and runs the desktop menu's rows (Mod+Alt+Space) from the launcher",
+    "version": "1.0.0",
+    "author": "Arch Niri Dux",
+    "type": "launcher",
+    "capabilities": ["command-execution"],
+    "component": "./MenuLauncher.qml",
+    "trigger": ">",
+    "icon": "menu",
+    "requires_dms": ">=2.1.0"
+}
