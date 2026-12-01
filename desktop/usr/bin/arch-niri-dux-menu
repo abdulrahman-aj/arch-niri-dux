@@ -21,6 +21,8 @@ ROWS='
 |Toggle|toggle_on||
 |Style|palette||
 |Setup|tune||
+|Install|add_box||
+|Remove|delete||
 |Update|system_update||
 |About|info|dms ipc call settings openWith about|
 |System|power_settings_new|dms ipc call powermenu open|
@@ -41,8 +43,6 @@ Toggle|Night light|nightlight|dms ipc call night toggle|dms ipc call night statu
 Toggle|Do not disturb|do_not_disturb_on|dms ipc call notifications toggleDoNotDisturb|dms ipc call notifications getDoNotDisturb
 Toggle|Stay awake|coffee|dms ipc call inhibit toggle|dms ipc call inhibit status
 Toggle|Dark mode|dark_mode|dms ipc call theme toggle|dms ipc call theme getMode
-Update|Packages|system_update|dms ipc call settings openWith updater|
-Update|Firmware|memory|setsid -f xdg-terminal-exec arch-niri-dux-update-firmware|
 Style|Wallpaper|wallpaper|dms ipc call dash open wallpaper|
 Style|Theme and colors|palette|dms ipc call settings openWith theme|
 Style|Bar|toolbar|dms ipc call settings openWith dankbar|
@@ -54,6 +54,10 @@ Setup|Keyboard shortcuts|keyboard|dms ipc call settings openWith keybinds|
 Setup|Default apps|apps|dms ipc call settings openWith default_apps|
 Setup|All settings|settings|dms ipc call settings open|
 Setup|Diagnose|stethoscope|dms ipc call welcome doctor|
+Install|Package|package_2|alacritty --class arch-niri-dux.floating -e arch-niri-dux-pkg install|
+Remove|Package|package_2|alacritty --class arch-niri-dux.floating -e arch-niri-dux-pkg remove|
+Update|Packages|system_update|dms ipc call settings openWith updater|
+Update|Firmware|memory|setsid -f xdg-terminal-exec arch-niri-dux-update-firmware|
 '
 
 # Prints "on" when a Dux status query reports the feature enabled.
