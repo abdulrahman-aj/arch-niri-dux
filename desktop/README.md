@@ -31,6 +31,10 @@ a shortcut with `spawn "true"`. Package defaults add our own binds from
 `extra-binds.kdl` after the vendored Dux set, so user files still win. Seeded
 layout and input files stay local, so Dux Settings keeps controlling them.
 
+Notification keys follow Omarchy's Super+Comma family around Dux's Mod+Comma
+(Settings): Mod+Alt+Comma dismisses the newest popup, Mod+Ctrl+Comma runs the
+newest notification's default action, and Mod+Shift+Comma dismisses all.
+
 Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
 Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
 settings pages; Escape steps back a level, and a second press closes it.
