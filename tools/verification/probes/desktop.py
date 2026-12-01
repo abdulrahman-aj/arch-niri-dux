@@ -569,7 +569,10 @@ BUNDLED_THEMES = {
 def installed_dux_themes(user, skel=None):
     """Names Dux's own server lists as installed for a new account, with no network."""
     run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
-    run('useradd', '-m', *(['-k', skel] if skel else []), '-s', '/bin/bash', user)
+    # System accounts (-r) still copy skel with -m, but accounts-daemon ignores
+    # them; regular ones reuse the uid account-seeded just freed, and
+    # accounts-daemon then logs an export clash that fails the journal gate.
+    run('useradd', '-r', '-m', *(['-k', skel] if skel else []), '-s', '/bin/bash', user)
     home = Path(f'/home/{user}')
     # Private runtime and temp dirs: the server puts its socket in the first and
     # its registry clone in the second, which the tester may already own in /tmp.
