@@ -129,7 +129,7 @@ sudo pacman -Syu nvidia-580xx-dkms nvidia-580xx-utils lib32-nvidia-580xx-utils l
 
 The [Dux defaults](#dux-defaults-and-updates) seed puts lock choices in
 `~/.config/dms/config.d/00-arch-niri-dux-lock.json`: lock before suspend and
-on idle after 600 seconds on AC or battery, outputs power off 60 seconds
+on idle after 600 seconds on AC or battery, and outputs power off 60 seconds
 after locking on AC or battery. On battery the system also suspends 1800
 seconds after the idle lock (Dux restarts its idle timers when the screen
 locks, so about 40 idle minutes in all), so a forgotten laptop doesn't run
