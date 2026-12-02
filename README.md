@@ -15,8 +15,9 @@ You can. This project is the work you would otherwise do by hand, and keep redoi
   starts.
 - **Undo for updates.** A snapshot is taken before every package change. If an update breaks something, start the
   previous snapshot from the boot menu and restore it. Your home folder isn't rolled back.
-- **Tested releases.** Every release installs and runs through a full set of automated checks in a virtual machine
-  (boot, login, apps, suspend, updates, snapshot restore) before it's published, and its packages are signed.
+- **Tested releases.** Every release candidate runs through a full set of automated checks in a virtual machine
+  (boot, login, apps, suspend, updates, snapshot restore). Its packages are signed, and after they're published the
+  release ISO is built from them, installed and booted in a virtual machine before it's offered.
 - **An update button** next to the clock when a new arch-niri-dux release is out.
 - **Dual boot.** The installer can use free space next to Windows or another Linux and keep it in the boot menu.
 - **The pieces wired together:**
@@ -80,8 +81,9 @@ When a new arch-niri-dux release is out, an update button appears next to the cl
 
 ![The update button next to the clock](docs/screenshots/update-button.png)
 
-Click it, then Update All. This updates every package on the system, Arch's as well as ours. You can also update
-from a terminal at any time with `sudo pacman -Syu`.
+Click it, then Update All. This updates Arch's packages as well as ours. Packages you installed yourself from
+Omarchy's repository are the exception: update one with `sudo pacman -S <name>`. You can also update from a
+terminal at any time with `sudo pacman -Syu`.
 
 arch-niri-dux follows Arch Linux as a rolling release, so packages update continuously instead of in yearly
 versions. Every update is signed, and the system takes a snapshot before it changes anything.
