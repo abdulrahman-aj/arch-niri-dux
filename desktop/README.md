@@ -60,6 +60,15 @@ Clicking opens Dux's updater; Update All runs `pacman -Syu`. Move or remove it
 in Dux Settings, Bar. The seeded bar copies Dux 2.1 defaults; re-sync it when
 a Dux update changes its default bar.
 
+Update › Firmware opens a terminal running `arch-niri-dux-update-firmware`:
+it refreshes fwupd's LVFS metadata, then `fwupdmgr update` lists each update
+and asks before installing it or rebooting. Nothing reaches the ESP or EFI
+variables before that answer. Without a terminal fwupdmgr skips its questions,
+so the script refuses to run without one. fwupd finds the ESP at `/boot` through udisks2;
+on an alongside install next to another Linux's GRUB, shim or systemd-boot
+ESP, fwupd prefers that ESP, and Capsule-on-Disk firmware then never sees the
+staged update (fwupd reports it failed after the reboot).
+
 ## Firewall and mDNS
 
 `arch-niri-dux-firewall.service` loads `/usr/share/arch-niri-dux/firewall.nft`

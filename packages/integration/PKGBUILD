@@ -60,6 +60,7 @@ package_arch-niri-dux() {
     chmod 0755 "$pkgdir/usr/lib/arch-niri-dux/apply-nvidia" \
         "$pkgdir/usr/lib/arch-niri-dux/initialize-application-themes" \
         "$pkgdir/usr/lib/arch-niri-dux/lid-close"
+    chmod 0755 "$pkgdir/usr/bin/arch-niri-dux-update-firmware"
     install -Dm644 "$srcdir/desktop/usr/share/arch-niri-dux/DUX-LICENSE" \
         "$pkgdir/usr/share/licenses/$pkgname/DUX-LICENSE"
     # Originals remain pinned source inputs; sessions load the generated files.
