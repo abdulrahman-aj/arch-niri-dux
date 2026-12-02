@@ -123,25 +123,32 @@ def niri_overrides():
     )
 
 
-def desktop_menu():
-    sheet = json.loads(user_command('dms', 'keybinds', 'show', 'niri', capture=True).stdout)
-    binds = {bind['key']: bind for group in sheet['binds'].values() for bind in group}
-    assert binds['Mod+Alt+Space']['action'] == 'spawn arch-niri-dux-menu', binds.get('Mod+Alt+Space')
+def launcher_shown():
+    layers = json.loads(user_command('niri', 'msg', '-j', 'layers', capture=True).stdout)
+    # Dux 2.1.2 maps its "dms:spotlight" layer only while the launcher is shown.
+    return any(layer['namespace'] == 'dms:spotlight' for layer in layers)
 
-    def menu_processes():
-        pattern = '^(/bin/bash /usr/bin/arch-niri-dux-menu|dms dmenu)'
-        listed = subprocess.run(
-            ['pgrep', '-u', 'tester', '-a', '-f', pattern], stdout=subprocess.PIPE, text=True, check=False
-        )
-        return listed.stdout.splitlines()
 
-    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
-    wait_until('Desktop menu waiting in dms dmenu', lambda: any('dms dmenu' in line for line in menu_processes()))
-    # A second press closes the menu; a new dmenu session would otherwise strand
-    # the first instance and its client.
-    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
-    wait_until('Second press closed the desktop menu', lambda: not menu_processes(), timeout=15)
-    record('desktop-menu', {'bind': 'Mod+Alt+Space', 'opens': True, 'second_press_closes': True})
+def menu_processes():
+    pattern = '^(/bin/bash /usr/bin/arch-niri-dux-menu|dms dmenu)'
+    listed = subprocess.run(
+        ['pgrep', '-u', 'tester', '-a', '-f', pattern], stdout=subprocess.PIPE, text=True, check=False
+    )
+    return listed.stdout.splitlines()
+
+
+def desktop_menu_open():
+    wait_until(
+        'Desktop menu shown by the launcher',
+        lambda: launcher_shown() and any('dms dmenu' in line for line in menu_processes()),
+        timeout=15,
+    )
+    screenshot('02-desktop-menu.png')
+
+
+def desktop_menu_closed():
+    # No orphans: a stranded shell or dmenu client would reopen or block the menu.
+    wait_until('Desktop menu closed', lambda: not launcher_shown() and not menu_processes(), timeout=15)
 
 
 def do_not_disturb():
@@ -216,7 +223,6 @@ def desktop():
     )
     fonts()
     niri_overrides()
-    desktop_menu()
     user_command('niri', 'validate')
     user_command('gh', '--version')
     user_command('git', '--version')
@@ -618,7 +624,8 @@ if __name__ == '__main__':
         {
             'desktop': desktop,
             'niri-overrides': niri_overrides,
-            'desktop-menu': desktop_menu,
+            'desktop-menu-open': desktop_menu_open,
+            'desktop-menu-closed': desktop_menu_closed,
             'menu-search-start': menu_search_start,
             'menu-search-ran': menu_search_ran,
             'greeter': greeter,
