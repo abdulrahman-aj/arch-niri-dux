@@ -14,7 +14,6 @@ limine-mkinitcpio-hook
 limine-snapper-sync
 snapper
 snap-pac
-niri
 dux-shell
 dux-gop
 dux-greeter-bin
@@ -56,7 +55,6 @@ xdg-desktop-portal-gnome
 xdg-desktop-portal-gtk
 xdg-utils
 xdg-terminal-exec
-xwayland-satellite
 wl-clipboard
 polkit
 noto-fonts

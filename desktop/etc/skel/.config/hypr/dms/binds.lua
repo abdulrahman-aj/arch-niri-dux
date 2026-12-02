@@ -1,0 +1,1 @@
+-- Package binds load from /usr/share/arch-niri-dux/hypr/binds.lua; put yours in binds-user.lua.

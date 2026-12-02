@@ -38,4 +38,7 @@ fi
 lid_closed=$(logind LidClosed)
 [[ $lid_closed == 'b true' ]] || exit 0
 # Dux's combined lock/power action does nothing when already locked.
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE-} ]]; then
+    exec hyprctl dispatch 'hl.dsp.dpms({ action = "disable" })'
+fi
 exec niri msg action power-off-monitors

@@ -19,6 +19,11 @@ else:
 
 run = storage.run
 
+# Each compositor installs its ISO package list and its integration package.
+DESKTOPS = {'niri': ('packages.niri', 'arch-niri-dux'), 'hyprland': ('packages.hyprland', 'arch-niri-dux-hyprland')}
+COMPOSITORS = {'niri': ('niri',), 'hyprland': ('hyprland',), 'both': ('niri', 'hyprland')}
+COMPOSITOR_NAMES = {'niri': 'Niri', 'hyprland': 'Hyprland', 'both': 'Niri and Hyprland'}
+
 
 @dataclass(repr=False)
 class Settings:
@@ -35,6 +40,7 @@ class Settings:
     existing_boot: str | None = None
     # 'auto' detects the card; 'open' or '580xx' forces a driver list, 'none' keeps Nouveau.
     nvidia: str = 'auto'
+    compositor: str = 'niri'
 
     def validate(self):
         if not re.fullmatch(r'/dev/(?:sd[a-z]+|vd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)', self.disk):
@@ -67,6 +73,8 @@ class Settings:
             raise ValueError('Swap size must be a nonnegative whole number of GiB, or null for Auto.')
         if self.nvidia not in nvidia.CHOICES:
             raise ValueError(f'NVIDIA driver must be one of {", ".join(nvidia.CHOICES)}.')
+        if self.compositor not in COMPOSITORS:
+            raise ValueError(f'Compositor must be one of {", ".join(COMPOSITORS)}.')
 
 
 class Cancelled(Exception):
@@ -228,6 +236,18 @@ def ask_graphics():
     return (band if choice == NVIDIA_DRIVER else 'none'), ('Graphics', choice), ''
 
 
+def ask_compositor():
+    screen('Desktop', 'Dux looks and works the same on both. With both, pick a session at the login screen.')
+    choices = {
+        'Niri: windows scroll sideways in columns': 'niri',
+        'Hyprland: Niri-like scrolling columns, with tiling layouts in Settings': 'hyprland',
+        'Both: choose at each login': 'both',
+    }
+    compositor = choices[choose('Which compositor?', list(choices))]
+    done('Desktop', COMPOSITOR_NAMES[compositor])
+    return compositor
+
+
 def boot_name(snapshot, number):
     return storage.entry_label(snapshot['entries'][number])
 
@@ -315,6 +335,7 @@ def ask(state):
             break
         except ValueError as error:
             show_error(error)
+    compositor = ask_compositor()
     graphics, graphics_row, graphics_note = ask_graphics()
     state.confirmed_device = storage.require_disk(disk['name'])
     screen(
@@ -338,6 +359,7 @@ def ask(state):
         free_region=region,
         existing_boot=boot_number,
         nvidia=graphics,
+        compositor=compositor,
     )
     settings.validate()
     if storage.require_disk(disk['name']) != state.confirmed_device:
@@ -349,6 +371,7 @@ def ask(state):
         ('Keyboard', settings.keymap),
         ('Time zone', settings.timezone),
         ('Swap', swap),
+        ('Desktop', COMPOSITOR_NAMES[settings.compositor]),
     ]
     if graphics_row:
         rows.append(graphics_row)
@@ -411,7 +434,7 @@ def finish(settings, packages, seconds):
     screen('Installation complete', f'Installed {packages} packages in {clock(seconds)}.')
     swap = f'{settings.swap_gib} GiB encrypted, hibernation on' if settings.swap_gib else 'none'
     rows = [
-        ('Desktop', 'Niri with Dux, from this USB'),
+        ('Desktop', f'{COMPOSITOR_NAMES[settings.compositor]} with Dux, from this USB'),
         ('Disk', f'{settings.disk}, encrypted Btrfs'),
         ('Account', f'{settings.username} on {settings.hostname}'),
         ('Swap', swap),
