@@ -318,6 +318,7 @@ class VendorDesktopTests(unittest.TestCase):
     def tree(self, directory, pkgbuild):
         root = Path(directory)
         (root / 'desktop/usr/share/arch-niri-dux/niri/dms').mkdir(parents=True)
+        (root / 'desktop/etc/skel/.config/alacritty').mkdir(parents=True)
         (root / 'packages/integration').mkdir(parents=True)
         (root / 'packages/integration/PKGBUILD').write_text(pkgbuild)
         return root
@@ -325,7 +326,7 @@ class VendorDesktopTests(unittest.TestCase):
     def test_refresh_rewrites_files_and_dux_shell_floor(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.tree(directory, "depends=('dux-shell>=2.1.0')\n")
-            module.vendor_desktop(root, 'v2.1.2', [f'body-{i}\n'.encode() for i in range(6)])
+            module.vendor_desktop(root, 'v2.1.2', [f'body-{i}\n'.encode() for i in range(len(module.VENDORED))])
             for _, path in module.VENDORED:
                 self.assertTrue((root / path).is_file())
             self.assertIn("'dux-shell>=2.1.2'", (root / 'packages/integration/PKGBUILD').read_text())
@@ -333,15 +334,15 @@ class VendorDesktopTests(unittest.TestCase):
     def test_rerun_with_the_same_tag_succeeds(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.tree(directory, "depends=('dux-shell>=2.1.0')\n")
-            module.vendor_desktop(root, 'v2.1.2', [b'body\n'] * 6)
-            module.vendor_desktop(root, 'v2.1.2', [b'body\n'] * 6)
+            module.vendor_desktop(root, 'v2.1.2', [b'body\n'] * len(module.VENDORED))
+            module.vendor_desktop(root, 'v2.1.2', [b'body\n'] * len(module.VENDORED))
             self.assertIn("'dux-shell>=2.1.2'", (root / 'packages/integration/PKGBUILD').read_text())
 
     def test_missing_dux_shell_floor_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = self.tree(directory, "depends=('niri')\n")
             with self.assertRaisesRegex(ValueError, 'no dux-shell floor'):
-                module.vendor_desktop(root, 'v2.1.2', [b'body\n'] * 6)
+                module.vendor_desktop(root, 'v2.1.2', [b'body\n'] * len(module.VENDORED))
 
 
 class BootstrapMirrorTests(unittest.TestCase):

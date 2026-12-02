@@ -48,6 +48,9 @@ VENDORED = (
     ('niri-layout.kdl', 'desktop/usr/share/arch-niri-dux/niri/dms/layout.kdl'),
     ('niri-alttab.kdl', 'desktop/usr/share/arch-niri-dux/niri/dms/alttab.kdl'),
     ('niri-input.kdl', 'desktop/usr/share/arch-niri-dux/niri/dms/input.kdl'),
+    # Dux's installer deploys this so Alacritty imports the theme Dux generates;
+    # installing Dux from pacman skips that step, so new accounts seed it.
+    ('alacritty.toml', 'desktop/etc/skel/.config/alacritty/alacritty.toml'),
 )
 DATE_PATTERN = re.compile(r'\d{4}/\d{2}/\d{2}\n')
 
@@ -393,8 +396,7 @@ def resolve(root, date=None):
         pinned_closure(pinned, arch_requested, direct_arch, pathlib.Path(directory))
     tag = 'v' + pkgver.split('-')[0].split(':')[-1]
     base = f'https://raw.githubusercontent.com/duxlabs-dev/dux-shell/{tag}/core/internal/config/embedded/'
-    suffixes = ('niri.kdl', 'niri-binds.kdl', 'niri-colors.kdl', 'niri-layout.kdl', 'niri-alttab.kdl', 'niri-input.kdl')
-    contents = [fetch_url(base + suffix) for suffix in suffixes]
+    contents = [fetch_url(base + name) for name, _ in VENDORED]
     # Every network read succeeded; now rewrite the pins and vendored files.
     vendor_desktop(root, tag, contents)
     (root / 'packages/omarchy-pin.json').write_text(json.dumps(pin, indent=2) + '\n')
