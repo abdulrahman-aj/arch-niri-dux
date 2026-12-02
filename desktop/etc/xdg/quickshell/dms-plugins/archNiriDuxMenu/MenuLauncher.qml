@@ -14,21 +14,40 @@ Item {
 
     property var pluginService: null
     property string trigger: ">"
-    signal itemsChanged
 
     property var rows: []
+    // Toggle marks are live state, so rows are listed again whenever the query
+    // changes (each keystroke, and each launcher open) or after a row ran.
+    // The refresh a finished listing requests asks with the same query and is
+    // served from the rows, which keeps listing from looping.
+    property var listedFor: null
     property double listedAt: 0
+    property var listingFor: null
+    property var wanted: null
+
+    // One listing runs at a time; the latest query waits for it.
+    function list(query) {
+        wanted = query;
+        if (lister.running)
+            return;
+        listingFor = query;
+        lister.running = true;
+    }
 
     Process {
         id: lister
         command: ["arch-niri-dux-menu", "--list"]
+        onRunningChanged: {
+            if (!running && root.wanted !== root.listingFor)
+                root.list(root.wanted);
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 root.rows = text.split("\n").filter(line => line).map(line => {
                     const [menu, label, icon, command, state] = line.split("|");
                     return { menu, label, icon, command, on: state === "on" };
                 });
-                // Stamped on finish, so the refresh this triggers stays cached.
+                root.listedFor = root.listingFor;
                 root.listedAt = Date.now();
                 root.pluginService?.requestLauncherUpdate("archNiriDuxMenu");
             }
@@ -36,9 +55,10 @@ Item {
     }
 
     function getItems(query) {
-        // Toggles change between launcher opens; Dux asks on every keystroke.
-        if (!lister.running && Date.now() - listedAt > 2000)
-            lister.running = true;
+        // The age check covers reopening on the same query, for example from
+        // launcher history, after a toggle changed elsewhere.
+        if (query !== listedFor || Date.now() - listedAt > 2000)
+            list(query);
         const words = query.toLowerCase().split(/\s+/).filter(word => word);
         return rows.filter(row => {
             const text = (row.menu + " " + row.label).toLowerCase();
@@ -56,6 +76,8 @@ Item {
     }
 
     function executeItem(item) {
+        // A listing still running may predate this action, so drop it too.
+        listedFor = listingFor = null;
         Quickshell.execDetached(["bash", "-c", item.action]);
     }
 }
