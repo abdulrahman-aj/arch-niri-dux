@@ -11,24 +11,40 @@ from pathlib import Path
 import subprocess
 import sys
 
+PLUGIN = 'emojiLauncher'
+
+
+def ipc_call(text, toggle):
+    """The `dms ipc call` arguments for the text of Dux's plugin_settings.json."""
+    try:
+        settings = json.loads(text)
+    except ValueError:
+        settings = None
+    # Dux treats a missing or falsy record as absent; other shapes have no
+    # usable keys either.
+    record = settings.get(PLUGIN) if isinstance(settings, dict) else None
+    if not isinstance(record, dict):
+        record = {}
+    if not record.get('enabled'):
+        # Accounts made before the plugin shipped have it off, and a trigger
+        # query would only run an ordinary search; offer the switch instead.
+        return ['settings', 'openWith', 'plugins']
+    trigger = record.get('trigger', ':e')
+    if record.get('noTrigger') or not isinstance(trigger, str) or not trigger.strip():
+        # Without a trigger, Dux 2.1.2 can't open the plugin by id, and new
+        # accounts keep it out of ordinary searches (allowWithoutTrigger), so
+        # the launcher would show no emoji. The plugin's page sets the trigger.
+        return ['settings', 'openWith', 'plugin:' + PLUGIN]
+    return ['spotlight', 'toggleQuery' if toggle else 'openQuery', trigger + ' ']
+
 
 def main():
     config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
     try:
-        settings = json.loads((config / 'dms/plugin_settings.json').read_text()).get('emojiLauncher', {})
+        text = (config / 'dms/plugin_settings.json').read_text()
     except (OSError, ValueError):
-        settings = {}
-    toggle = sys.argv[1:] == ['--toggle']
-    if not settings.get('enabled'):
-        # Accounts made before the plugin shipped have it off, and a trigger
-        # query would only run an ordinary search; offer the switch instead.
-        call = ['settings', 'openWith', 'plugins']
-    elif settings.get('noTrigger'):
-        # An always-active plugin answers ordinary searches.
-        call = ['spotlight', 'toggle' if toggle else 'open']
-    else:
-        query = settings.get('trigger', ':e') + ' '
-        call = ['spotlight', 'toggleQuery' if toggle else 'openQuery', query]
+        text = ''
+    call = ipc_call(text, toggle=sys.argv[1:] == ['--toggle'])
     subprocess.run(['dms', 'ipc', 'call', *call], stdout=subprocess.DEVNULL, check=False)
 
 
