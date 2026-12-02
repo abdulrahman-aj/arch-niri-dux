@@ -9,7 +9,6 @@ QtObject {
 
     property var pluginService: null
     property string trigger: ":e"
-    property bool pasteOnSelect: false
     property bool useDMS: true
     property string defaultSkinTone: ""
 
@@ -53,7 +52,6 @@ QtObject {
         if (!pluginService)
             return;
         trigger = pluginService.loadPluginData("emojiLauncher", "trigger", ":e");
-        pasteOnSelect = pluginService.loadPluginData("emojiLauncher", "pasteOnSelect", false);
         useDMS = pluginService.loadPluginData("emojiLauncher", "useDMS", true);
         var storedRecent = loadRecentEmojis();
         recentEmojis = storedRecent.length > 0 ? storedRecent.split(",") : [];
@@ -490,12 +488,6 @@ QtObject {
             return;
         pluginService.savePluginData("emojiLauncher", "trigger", trigger);
         itemsChanged();
-    }
-
-    onPasteOnSelectChanged: {
-        if (!pluginService)
-            return;
-        pluginService.savePluginData("emojiLauncher", "pasteOnSelect", pasteOnSelect);
     }
 
     onUseDMSChanged: {
