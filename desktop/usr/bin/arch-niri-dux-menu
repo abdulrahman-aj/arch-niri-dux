@@ -42,7 +42,8 @@ is_on() {
 main_menu() {
     menu Go apps \
         'Apps|apps' 'Learn|school' 'Capture|screenshot_region' 'Toggle|toggle_on' \
-        'Style|palette' 'Setup|tune' 'Update|system_update' 'About|info' 'System|power_settings_new'
+        'Style|palette' 'Setup|tune' 'Install|add_box' 'Remove|delete' \
+        'Update|system_update' 'About|info' 'System|power_settings_new'
     case ${REPLY} in
         Apps) ipc spotlight openWith apps ;;
         Learn) learn_menu ;;
@@ -50,6 +51,8 @@ main_menu() {
         Toggle) toggle_menu ;;
         Style) style_menu ;;
         Setup) setup_menu ;;
+        Install) install_menu ;;
+        Remove) remove_menu ;;
         Update) ipc settings openWith updater ;;
         About) ipc settings openWith about ;;
         System) ipc powermenu open ;;
@@ -127,6 +130,24 @@ setup_menu() {
         'Default apps') ipc settings openWith default_apps ;;
         'All settings') ipc settings open ;;
         Diagnose) ipc welcome doctor ;;
+        *) main_menu ;;
+    esac
+}
+
+# Package pickers run in a terminal that session.kdl floats; exec, as for
+# screenshots, so a second menu press cannot end it.
+install_menu() {
+    menu Install add_box 'Package|package_2'
+    case ${REPLY} in
+        Package) exec alacritty --class arch-niri-dux.floating -e arch-niri-dux-pkg install ;;
+        *) main_menu ;;
+    esac
+}
+
+remove_menu() {
+    menu Remove delete 'Package|package_2'
+    case ${REPLY} in
+        Package) exec alacritty --class arch-niri-dux.floating -e arch-niri-dux-pkg remove ;;
         *) main_menu ;;
     esac
 }
