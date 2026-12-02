@@ -150,9 +150,10 @@ def launch_or_focus():
     sheet = json.loads(user_command('dms', 'keybinds', 'show', 'niri', capture=True).stdout)
     binds = {bind['key']: bind['action'] for group in sheet['binds'].values() for bind in group}
     opened = {}
-    for key in ('Mod+Shift+B', 'Mod+E'):
+    for key, mime in (('Mod+Shift+B', 'x-scheme-handler/https'), ('Mod+E', 'inode/directory')):
         verb, *command = binds[key].split()
         assert verb == 'spawn', (key, binds[key])
+        default = user_command('xdg-mime', 'query', 'default', mime, capture=True).stdout.strip()
         before = {window['id'] for window in windows()}
 
         def new_windows():
@@ -160,15 +161,29 @@ def launch_or_focus():
 
         user_command('niri', 'msg', 'action', 'spawn', '--', *command)
         window_id = wait_until(f'{key} launched its app', lambda: next((new for new, _ in new_windows()), None))
-        user_command('niri', 'msg', 'action', 'focus-workspace-down')
-        wait_until(f'Left the window {key} launched', lambda: new_windows() == [(window_id, False)], timeout=10)
-        user_command('niri', 'msg', 'action', 'spawn', '--', *command)
-        # A second launch would add a window and take focus, so this never holds.
-        wait_until(f'{key} focused its open window', lambda: new_windows() == [(window_id, True)], timeout=15)
-        opened[key] = next(window['app_id'] for window in windows() if window['id'] == window_id)
+        app_id = next(window['app_id'] for window in windows() if window['id'] == window_id)
+        # A Files chord that opened the browser would pass every check below.
+        assert app_id.lower() == default.removesuffix('.desktop').lower(), (key, app_id, default)
+        # Tiled, then floated by the user: both are the app's main window.
+        for floating in (False, True):
+            if floating:
+                user_command('niri', 'msg', 'action', 'move-window-to-floating', '--id', str(window_id))
+            user_command('niri', 'msg', 'action', 'focus-workspace-down')
+            wait_until(f'Left the window {key} launched', lambda: new_windows() == [(window_id, False)], timeout=10)
+            user_command('niri', 'msg', 'action', 'spawn', '--', *command)
+            # A second launch would add a window and take focus, so this never holds.
+            wait_until(
+                f'{key} focused its open window (floating: {floating})',
+                lambda: new_windows() == [(window_id, True)],
+                timeout=15,
+            )
+        opened[key] = app_id
         user_command('niri', 'msg', 'action', 'close-window', '--id', str(window_id))
         wait_until(f'Closed the window {key} launched', lambda: not new_windows(), timeout=15)
-    record('launch-or-focus', {'app_ids': opened, 'launches_once': True, 'focuses_across_workspaces': True})
+    record(
+        'launch-or-focus',
+        {'app_ids': opened, 'launches_once': True, 'focuses_across_workspaces': True, 'focuses_floating': True},
+    )
 
 
 def desktop():

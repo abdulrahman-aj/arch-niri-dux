@@ -8,8 +8,13 @@ follows the user's default, e.g. x-scheme-handler/https for the browser.
 
 import json
 import os
+import re
 import subprocess
 import sys
+
+# Dux Files' Open/Save dialogs for other apps carry its app-id; session.kdl
+# floats them by this title prefix. Keep the two in step.
+DIALOG_TITLE = re.compile(r'^(Open|Save|Select|Upload|Export|Import)')
 
 
 def main():
@@ -23,12 +28,13 @@ def main():
     # desktop entry (chromium, google-chrome, org.gnome.Nautilus, ...).
     app_id = desktop_id.removesuffix('.desktop').lower()
     listed = subprocess.run(['niri', 'msg', '--json', 'windows'], stdout=subprocess.PIPE, text=True, check=True)
-    # Floating windows are dialogs and popups: Dux Files' Open/Save dialogs for
-    # other apps carry its app-id, and the chord should never land on one.
+    # The chord should never land on another app's file dialog, but a main
+    # window the user floated still counts.
     matches = [
         window
         for window in json.loads(listed.stdout)
-        if (window.get('app_id') or '').lower() == app_id and not window['is_floating']
+        if (window.get('app_id') or '').lower() == app_id
+        and not (window['is_floating'] and DIALOG_TITLE.match(window.get('title') or ''))
     ]
     if matches:
         # With several windows, return to the one used last, as Alt+Tab would.
