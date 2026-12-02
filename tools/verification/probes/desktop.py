@@ -123,6 +123,39 @@ def niri_overrides():
     )
 
 
+def keyboard_repeat():
+    # Niri's own default (600 ms, 25/s) feels sluggish; Dux writes the seeded
+    # values into dms/input.kdl at startup, so check what Dux loaded.
+    expected = {'keyboardRepeatDelay': 250, 'keyboardRepeatRate': 40}
+
+    def loaded():
+        try:
+            return {
+                key: json.loads(
+                    user_command('dms', 'ipc', 'call', 'settings', 'get', key, capture=True, timeout=2).stdout
+                )
+                for key in expected
+            }
+        except (subprocess.TimeoutExpired, json.JSONDecodeError):
+            return None
+
+    settings = wait_until('Dux keyboard settings loaded', loaded, timeout=60)
+    assert settings == expected, settings
+
+    # Dux loads settings and detects Niri asynchronously; check the values
+    # reached the input config Niri reads, not only Dux's memory.
+    def generated():
+        try:
+            text = Path('/home/tester/.config/niri/dms/input.kdl').read_text()
+        except FileNotFoundError:
+            return None
+        values = dict(re.findall(r'^\s*(repeat-delay|repeat-rate)\s+(\d+)', text, re.MULTILINE))
+        return values if values == {'repeat-delay': '250', 'repeat-rate': '40'} else None
+
+    niri = wait_until('Niri input config with the seeded repeat', generated, timeout=60)
+    record('keyboard-repeat', {'dux': settings, 'niri': niri})
+
+
 def desktop():
     versions = run('pacman', '-Q', 'arch-niri-dux', 'arch-niri-dux-baseline', stdout=subprocess.PIPE).stdout
     owned = [
@@ -178,6 +211,7 @@ def desktop():
     )
     fonts()
     niri_overrides()
+    keyboard_repeat()
     user_command('niri', 'validate')
     user_command('gh', '--version')
     user_command('git', '--version')
@@ -522,7 +556,7 @@ def account_seeded():
         session = home / '.local/state/dms/session.json'
         assert json.loads(session.read_text())['materialWallpapers']['']['shared']['preset'] == 'bloom'
         run('runuser', '-u', user, '--', 'niri', 'validate', '--config', str(home / '.config/niri/config.kdl'))
-        for name in ('00-arch-niri-dux-lock.json', '00-arch-niri-dux-updates.json'):
+        for name in ('00-arch-niri-dux-lock.json', '00-arch-niri-dux-updates.json', '00-arch-niri-dux-keyboard.json'):
             assert (home / '.config/dms/config.d' / name).is_file(), name
         plugin = json.loads((home / '.config/dms/plugin_settings.json').read_text())
         assert plugin.get('archNiriDuxRelease', {}).get('enabled') is True, plugin
