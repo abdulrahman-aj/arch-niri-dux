@@ -16,7 +16,7 @@ if [[ $1 == notify ]]; then
     shift 6
     printf '%s\\n' "$1" >>"$FAKES/notifications"
 else
-    printf '%s' "${FAKE_REGION-0,0 100x100}"
+    printf '%s' "$FAKE_PICK"
 fi
 """,
     'grim': 'printf png >"${!#}"',
@@ -27,7 +27,7 @@ fi
 
 
 class CaptureTest(unittest.TestCase):
-    def capture(self, kind, **fake):
+    def capture(self, kind, pick='{"status":"success","x":0,"y":0,"width":100,"height":100}', **fake):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             for name, body in FAKES.items():
@@ -39,6 +39,7 @@ class CaptureTest(unittest.TestCase):
                 'PATH': f'{directory}{os.pathsep}{os.environ["PATH"]}',
                 'XDG_RUNTIME_DIR': temporary,
                 'FAKES': temporary,
+                'FAKE_PICK': pick,
                 **{f'FAKE_{key.upper()}': str(value) for key, value in fake.items()},
             }
             result = subprocess.run(['bash', str(CAPTURE), kind], env=env, check=False, timeout=10)
@@ -78,8 +79,15 @@ class CaptureTest(unittest.TestCase):
         self.assertEqual((status, notifications, clipboard), (1, ['No QR code found'], None))
 
     def test_cancelled_pick_does_nothing(self):
-        status, notifications, clipboard = self.capture('qr', region='', code='otpauth://x')
+        aborted = '{"status":"aborted","error":"User cancelled selection"}'
+        status, notifications, clipboard = self.capture('qr', pick=aborted, code='otpauth://x')
         self.assertEqual((status, notifications, clipboard), (0, [], None))
+
+    def test_picker_failure_is_reported(self):
+        for pick in ('{"status":"error","error":"wayland connect: no display"}', ''):
+            with self.subTest(pick=pick):
+                status, notifications, clipboard = self.capture('qr', pick=pick, code='otpauth://x')
+                self.assertEqual((status, len(notifications), clipboard), (1, 1, None))
 
 
 if __name__ == '__main__':

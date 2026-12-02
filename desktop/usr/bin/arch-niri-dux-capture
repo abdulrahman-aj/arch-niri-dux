@@ -22,10 +22,15 @@ image=$(mktemp --tmpdir="${XDG_RUNTIME_DIR:?}" capture.XXXXXX.png) || exit 1
 trap 'rm -f "${image}"' EXIT
 # Geometry only, not --stdout: the picker's Ctrl+C copies the image to the
 # clipboard (and its history) itself, even with --stdout, as of Dux 2.1.2.
-# With --geometry both Enter and Ctrl+C only print the region.
-region=$(dms screenshot region --geometry 2>/dev/null)
-# Escape prints nothing.
-[[ -n ${region} ]] || exit 0
+# With --geometry both Enter and Ctrl+C only print the region. grim then
+# captures live pixels after the picker closes, not its frozen frame, so a
+# video or a changing page can read differently from what was picked.
+# Escape and a picker error both exit 1; only --json tells them apart.
+picked=$(dms screenshot region --geometry --json 2>/dev/null)
+outcome=$(jq -r .status <<<"${picked}" 2>/dev/null)
+[[ ${outcome} == aborted ]] && exit 0
+[[ ${outcome} == success ]] || fail 'Capture failed' 'The region picker failed.'
+region=$(jq -r '"\(.x),\(.y) \(.width)x\(.height)"' <<<"${picked}")
 grim -g "${region}" "${image}" 2>/dev/null || fail 'Capture failed' 'Could not capture the screen region.'
 
 case $1 in
