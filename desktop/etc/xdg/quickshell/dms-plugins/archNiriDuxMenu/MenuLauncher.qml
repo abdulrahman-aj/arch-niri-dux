@@ -17,9 +17,10 @@ Item {
 
     property var rows: []
     // Toggle marks are live state, so rows are listed again whenever the query
-    // changes (each keystroke, and each launcher open) or after a row ran.
-    // The refresh a finished listing requests asks with the same query and is
-    // served from the rows, which keeps listing from looping.
+    // changes (each keystroke, and each launcher open), after a row ran, and
+    // once a listing is half a second old. The refresh a finished listing
+    // requests asks with the same query within Dux's 16 ms plugin-phase timer
+    // (Controller.qml), so it is served from the rows and listing can't loop.
     property var listedFor: null
     property double listedAt: 0
     property var listingFor: null
@@ -57,7 +58,7 @@ Item {
     function getItems(query) {
         // The age check covers reopening on the same query, for example from
         // launcher history, after a toggle changed elsewhere.
-        if (query !== listedFor || Date.now() - listedAt > 2000)
+        if (query !== listedFor || Date.now() - listedAt > 500)
             list(query);
         const words = query.toLowerCase().split(/\s+/).filter(word => word);
         return rows.filter(row => {
