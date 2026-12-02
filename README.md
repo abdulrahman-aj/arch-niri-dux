@@ -81,9 +81,9 @@ When a new arch-niri-dux release is out, an update button appears next to the cl
 
 ![The update button next to the clock](docs/screenshots/update-button.png)
 
-Click it, then Update All. This updates Arch's packages as well as ours. Packages you installed yourself from
-Omarchy's repository are the exception: update one with `sudo pacman -S <name>`. You can also update from a
-terminal at any time with `sudo pacman -Syu`.
+Click it, then Update All. This updates Arch's packages as well as ours. Packages you installed yourself that only
+Omarchy's repository carries are the exception: update one with `sudo pacman -S <name>`. You can also update
+from a terminal at any time with `sudo pacman -Syu`.
 
 arch-niri-dux follows Arch Linux as a rolling release, so packages update continuously instead of in yearly
 versions. Every update is signed, and the system takes a snapshot before it changes anything.
