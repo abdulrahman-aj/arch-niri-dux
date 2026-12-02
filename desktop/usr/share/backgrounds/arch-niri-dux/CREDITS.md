@@ -24,8 +24,10 @@ All are public-domain artworks. The images were downscaled to at most
 
 The theme files were written for arch-niri-dux. Each maps the colours of the
 upstream palette below onto Dux's theme fields. `primaryContainer`, Nord's
-dark outline and any container shade the palette lacks are blends of two of
-its colours. These are modified versions of the upstream works.
+dark outline and light primary, and any container shade the palette lacks are
+blends of two of its colours. Gruvbox Material's light button text is the hard
+style's darkest shade, and Tokyo Night Day's is a Night shade, so that button
+text reaches 4.5:1. These are modified versions of the upstream works.
 
 | Theme | Upstream (dark / light style) | Licence | Copyright |
 | --- | --- | --- | --- |

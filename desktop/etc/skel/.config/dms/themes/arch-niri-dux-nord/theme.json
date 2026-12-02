@@ -26,7 +26,7 @@
     "info": "#8fbcbb"
   },
   "light": {
-    "primary": "#5e81ac",
+    "primary": "#526e91",
     "primaryText": "#eceff4",
     "primaryContainer": "#bac8db",
     "secondary": "#b48ead",
@@ -34,7 +34,7 @@
     "surfaceText": "#2e3440",
     "surfaceVariant": "#d8dee9",
     "surfaceVariantText": "#4c566a",
-    "surfaceTint": "#5e81ac",
+    "surfaceTint": "#526e91",
     "background": "#e5e9f0",
     "backgroundText": "#2e3440",
     "outline": "#4c566a",
