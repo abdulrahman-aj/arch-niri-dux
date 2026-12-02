@@ -16,7 +16,8 @@ jobs:
     container: archlinux:base-devel@sha256:767de6eaa40dcfeda5263a48737ea03a782caabdf3a403b6e6a203c7fd333681
     # Opens a pull request only. Merging, tagging and publishing stay manual.
     # The push and PR use the repository's GitHub App, not GITHUB_TOKEN:
-    # GitHub runs no CI for PRs that GITHUB_TOKEN creates.
+    # CI on a PR that GITHUB_TOKEN opens or updates waits for someone with
+    # write access to approve it, while an App's PR starts CI on its own.
     permissions:
       contents: read
     steps:
@@ -39,6 +40,9 @@ jobs:
         with:
           client-id: ${{ vars.DUX_APPS_CLIENT_ID }}
           private-key: ${{ secrets.DUX_APPS_PRIVATE_KEY }}
+          # Keeps the token to what this job needs even if the App gains more.
+          permission-contents: write
+          permission-pull-requests: write
       - name: Open a pull request for review
         if: steps.bump.outputs.summary != ''
         shell: bash
