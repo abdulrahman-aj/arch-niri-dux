@@ -21,8 +21,11 @@ def main():
         sys.exit(f'arch-niri-dux-launch-or-focus: no default application for {sys.argv[1]}')
     # Dux Files' Open/Save dialogs for other apps share its app-id and
     # process, and take their title from the requesting app, so niri's window
-    # list can't tell one from a main window. Files itself can: `dfiles show`
-    # raises its last used main window, or opens one.
+    # list can't tell one from a main window. `dfiles show` leaves the choice
+    # to Files, which picks its last used main window or opens one. Limit:
+    # as of 2.1.2, a main window that never had focus has no toplevel of its
+    # own yet, and Files then raises any unclaimed window of its app-id,
+    # which can be a dialog.
     if desktop_id == 'dev.duxlabs.files.desktop':
         os.execvp('dfiles', ['dfiles', 'show'])
     # Browsers and file managers on Wayland name their windows after their
