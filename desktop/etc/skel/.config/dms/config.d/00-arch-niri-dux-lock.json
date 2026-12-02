@@ -3,5 +3,6 @@
   "acLockTimeout": 600,
   "batteryLockTimeout": 600,
   "acPostLockMonitorTimeout": 60,
-  "batteryPostLockMonitorTimeout": 60
+  "batteryPostLockMonitorTimeout": 60,
+  "batterySuspendTimeout": 1800
 }
