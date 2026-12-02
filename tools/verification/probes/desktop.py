@@ -151,6 +151,34 @@ def desktop_menu_closed():
     wait_until('Desktop menu closed', lambda: not launcher_shown() and not menu_processes(), timeout=15)
 
 
+def do_not_disturb():
+    return user_command('dms', 'ipc', 'call', 'notifications', 'getDoNotDisturb', capture=True).stdout.strip() == 'true'
+
+
+def launcher_open():
+    wait_until('Launcher shown', launcher_shown, timeout=15)
+
+
+def menu_search_start():
+    record('menu-search', {'do_not_disturb_before': do_not_disturb()})
+
+
+def menu_search_ran():
+    before = json.loads(Path('/run/verify/menu-search.json').read_text())['do_not_disturb_before']
+    wait_until('Launcher result toggled Do not disturb', lambda: do_not_disturb() != before, timeout=10)
+    # Leave the desktop as the stage found it.
+    user_command('dms', 'ipc', 'call', 'notifications', 'toggleDoNotDisturb')
+    wait_until('Do not disturb restored', lambda: do_not_disturb() == before, timeout=15)
+    record('menu-search', {'do_not_disturb_before': before, 'toggled_from_launcher': True})
+
+
+def menu_search_missed():
+    # A missed Enter ran Settings' row, which opens its page, or nothing.
+    user_command('dms', 'ipc', 'call', 'settings', 'close')
+    user_command('dms', 'ipc', 'call', 'spotlight', 'close')
+    wait_until('Launcher closed', lambda: not launcher_shown(), timeout=15)
+
+
 def desktop():
     versions = run('pacman', '-Q', 'arch-niri-dux', 'arch-niri-dux-baseline', stdout=subprocess.PIPE).stdout
     owned = [
@@ -609,6 +637,10 @@ if __name__ == '__main__':
             'niri-overrides': niri_overrides,
             'desktop-menu-open': desktop_menu_open,
             'desktop-menu-closed': desktop_menu_closed,
+            'launcher-open': launcher_open,
+            'menu-search-start': menu_search_start,
+            'menu-search-ran': menu_search_ran,
+            'menu-search-missed': menu_search_missed,
             'greeter': greeter,
             'fonts': fonts,
             'dux-components': dux_components,

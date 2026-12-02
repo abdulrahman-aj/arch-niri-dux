@@ -34,6 +34,14 @@ layout and input files stay local, so Dux Settings keeps controlling them.
 Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
 Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
 settings pages; Escape steps back a level, and a second press closes it.
+The rows live in one table in that script. The `archNiriDuxMenu` launcher
+plugin lists the table's runnable rows (`arch-niri-dux-menu --list`, with live
+toggle state), so typing a row's name in the launcher (Mod+Space) finds it, or
+`>` lists them all, and a new menu row is searchable with no second edit.
+New accounts rank these rows after matching apps but above Dux's Settings
+and clipboard results (`config.d/00-arch-niri-dux-menu-search.json`).
+Existing accounts can enable "Desktop Menu" in Settings › Plugins; their
+Settings results stay first.
 
 ## Applications and session defaults
 
