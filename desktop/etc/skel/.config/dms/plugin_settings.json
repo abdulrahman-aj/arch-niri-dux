@@ -1,5 +1,11 @@
 {
   "archNiriDuxRelease": {
     "enabled": true
+  },
+  "archNiriDuxMenu": {
+    "enabled": true
+  },
+  "emojiLauncher": {
+    "enabled": true
   }
 }
