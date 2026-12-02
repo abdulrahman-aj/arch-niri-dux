@@ -35,6 +35,14 @@ Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
 Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
 settings pages; Escape steps back a level, and a second press closes it.
 
+Capture › Text from region and Scan QR code run `arch-niri-dux-capture`, after
+Omarchy's: the user picks a region with Dux's picker, grim captures it,
+tesseract (English) or zbarimg (QR only) reads it, and the result goes to the
+clipboard with a notification. OCR text shows truncated in the notification; a QR value does
+not, and is copied as sensitive so Dux's clipboard history skips it, since
+QR codes often carry 2FA secrets. Omitted from Omarchy's: the
+`OMARCHY_OCR_LANGS` language override.
+
 ## Applications and session defaults
 
 Fresh users get Papers (PDF), Loupe (images), Text Editor, Celluloid (video),

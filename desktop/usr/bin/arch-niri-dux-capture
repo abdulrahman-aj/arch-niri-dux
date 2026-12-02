@@ -1,0 +1,67 @@
+#!/bin/bash
+# Copy the text (OCR) or the QR code in a screen region, after Omarchy's
+# omarchy-capture-text and omarchy-capture-qr. Dux's region picker freezes the
+# screen while the user picks, as hyprpicker and slurp do there, and grim
+# captures the picked region.
+# Usage: arch-niri-dux-capture text | qr
+set -u
+
+if [[ ${1:-} != text && ${1:-} != qr ]]; then
+    echo 'Usage: arch-niri-dux-capture text | qr' >&2
+    exit 2
+fi
+
+# -- because OCR text can start with a dash.
+notify() { dms notify -a 'Capture' -i "$1" -- "$2" "${3:-}"; }
+fail() {
+    notify dialog-error "$1" "${2:-}"
+    exit 1
+}
+
+image=$(mktemp --tmpdir="${XDG_RUNTIME_DIR:?}" capture.XXXXXX.png) || exit 1
+trap 'rm -f "${image}"' EXIT
+# Geometry only, not --stdout: the picker's Ctrl+C copies the image to the
+# clipboard (and its history) itself, even with --stdout, as of Dux 2.1.2.
+# With --geometry both Enter and Ctrl+C only print the region. grim then
+# captures live pixels after the picker closes, not its frozen frame, so a
+# video or a changing page can read differently from what was picked.
+# Escape and a picker error both exit 1; only --json tells them apart.
+picked=$(dms screenshot region --geometry --json 2>/dev/null)
+outcome=$(jq -r .status <<<"${picked}" 2>/dev/null)
+[[ ${outcome} == aborted ]] && exit 0
+[[ ${outcome} == success ]] || fail 'Capture failed' 'The region picker failed.'
+region=$(jq -r '"\(.x),\(.y) \(.width)x\(.height)"' <<<"${picked}")
+grim -g "${region}" "${image}" 2>/dev/null || fail 'Capture failed' 'Could not capture the screen region.'
+
+case $1 in
+    text)
+        text=$(tesseract "${image}" stdout --oem 1 --psm 6 -l eng --dpi 300 -c preserve_interword_spaces=1 2>/dev/null) ||
+            fail 'Text recognition failed'
+        # tesseract ends a page with a form feed; whitespace alone is nothing found.
+        if [[ -z ${text//[[:space:]]/} ]]; then
+            notify edit-find 'No text found' 'Try a larger region around the text.'
+            exit 1
+        fi
+        printf '%s' "${text}" | wl-copy || fail 'Copy failed' 'The clipboard was not changed.'
+        text=$(tr -s '[:space:]' ' ' <<<"${text}")
+        ((${#text} > 120)) && text="${text:0:120}…"
+        notify edit-copy 'Text copied' "${text}"
+        ;;
+    qr)
+        # QR only: with every symbology on, dense text can pass for a barcode.
+        code=$(zbarimg -q --raw -Sdisable -Sqrcode.enable "${image}" 2>/dev/null)
+        status=$?
+        # zbarimg exits 4 when it decodes nothing.
+        if ((status == 4)) || { ((status == 0)) && [[ -z ${code} ]]; }; then
+            notify edit-find 'No QR code found' 'Select the whole code, including its quiet border.'
+            exit 1
+        fi
+        ((status == 0)) || fail 'QR scan failed'
+        # QR codes often carry secrets, such as 2FA setup links, so the value
+        # stays out of the notification and is marked sensitive, which keeps
+        # it out of Dux's clipboard history.
+        printf '%s' "${code}" | wl-copy --sensitive || fail 'Copy failed' 'The clipboard was not changed.'
+        notify edit-copy 'QR code copied'
+        ;;
+    *) ;;
+esac

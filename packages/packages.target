@@ -105,3 +105,8 @@ smartmontools
 dnsmasq
 i2c-tools
 qt6-imageformats
+# Pulls tesseract. Naming tesseract first lets pacman satisfy its tessdata
+# dependency with another language before it reaches English.
+tesseract-data-eng
+zbar
+grim

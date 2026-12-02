@@ -74,12 +74,15 @@ learn_menu() {
 capture_menu() {
     menu Capture screenshot_region \
         'Screenshot region|screenshot_region' 'Screenshot window|select_window' \
-        'Screenshot screen|fullscreen' 'Pick a color|colorize'
+        'Screenshot screen|fullscreen' 'Text from region|document_scanner' \
+        'Scan QR code|qr_code_scanner' 'Pick a color|colorize'
     case ${REPLY} in
         # exec: a region pick outlives the menu, and a second press kills menu shells.
         'Screenshot region') exec dms screenshot ;;
         'Screenshot window') exec dms screenshot window ;;
         'Screenshot screen') exec dms screenshot full ;;
+        'Text from region') exec arch-niri-dux-capture text ;;
+        'Scan QR code') exec arch-niri-dux-capture qr ;;
         'Pick a color') ipc color-picker toggle ;;
         *) main_menu ;;
     esac
