@@ -49,7 +49,9 @@ settings (`:e` by default). Enter copies the pick; Shift+Enter pastes it into
 the focused window. New accounts enable the plugin and keep emoji out of
 ordinary launcher searches. Where the plugin is off, as on accounts made
 before it shipped, the chord opens Settings › Plugins to turn on "Emoji &
-Unicode Launcher".
+Unicode Launcher". Where it has no usable trigger, the chord opens the
+plugin's settings page to set one, because Dux 2.1.2 can't open a launcher
+plugin directly.
 
 `dms-plugins/emojiLauncher` is devnullvoid/dms-emoji-launcher 1.7.4 (commit
 `cd7bbba`, MIT; see its `LICENSE`) from Dux's plugin registry, vendored so the
@@ -57,9 +59,10 @@ ISO ships it offline. It keeps upstream's six runtime files: `catalog.js`,
 `defaultData.js`, `EmojiLauncher.qml`, `EmojiLauncherSettings.qml`,
 `plugin.json` and `LICENSE`. Upstream has no release tags, so refresh all six
 together from one upstream commit and update the version and commit here.
-They are verbatim except that the settings page drops "Paste on Select",
-which types with `wtype`; the desktop doesn't ship `wtype`, and Shift+Enter
-already pastes through Dux. Left out: data/, scripts/, tests/, README,
+They are verbatim except for "Paste on Select", which typed with `wtype`: the
+settings page drops its toggle, and `EmojiLauncher.qml` no longer runs `wtype`
+when a saved setting still has it on. The desktop doesn't ship `wtype`, and
+Shift+Enter already pastes through Dux. Left out: data/, scripts/, tests/, README,
 AGENTS.md, .github/ and the screenshot. Dux counts the plugin as an installed
 system plugin, so its updates come with this package, not the registry.
 

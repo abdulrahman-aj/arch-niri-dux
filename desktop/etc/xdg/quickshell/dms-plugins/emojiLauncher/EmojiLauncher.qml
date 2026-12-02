@@ -458,10 +458,6 @@ QtObject {
         switch (actionType) {
         case "copy":
             Quickshell.execDetached(["sh", "-c", copyCommand, "copy", actionData]);
-            // Delay wtype so the launcher has time to close and the previously
-            // focused window can regain focus before characters are typed.
-            if (pasteOnSelect)
-                Quickshell.execDetached(["sh", "-c", "sleep 0.15 && wtype \"$1\"", "paste", actionData]);
             ToastService?.showInfo("Copied " + actionData + " to clipboard");
             trackRecentEmoji(actionData);
             break;
