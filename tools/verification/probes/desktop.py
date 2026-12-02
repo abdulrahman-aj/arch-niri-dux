@@ -7,6 +7,7 @@ import pwd
 import re
 import shlex
 import shutil
+import socket
 import subprocess
 from . import dispatch
 from .guest import record, wait_until, run, user_command, ipc, windows, screenshot
@@ -553,6 +554,113 @@ def account_seeded():
         run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
 
 
+BUNDLED_THEMES = {
+    'Catppuccin',
+    'Tokyo Night',
+    'Gruvbox Material',
+    'Everforest',
+    'Kanagawa',
+    'Nord',
+    'Rosé Pine',
+    'Flexoki',
+}
+
+
+def installed_dux_themes(user):
+    """Names Dux's own server lists as installed for an account, with no network."""
+    home = Path(f'/home/{user}')
+    # Private runtime and temp dirs: the server puts its socket in the first and
+    # its registry clone in the second, which the tester may already own in /tmp.
+    runtime, tmp = home / '.probe-runtime', home / '.probe-tmp'
+    for directory in (runtime, tmp):
+        directory.mkdir(mode=0o700)
+        shutil.chown(directory, user, user)
+    # A fresh network namespace has only a down loopback, so a registry fetch
+    # cannot succeed. setpriv, unlike runuser, opens no PAM session, so no user
+    # manager outlives the server and blocks userdel.
+    server = subprocess.Popen(
+        [
+            'unshare',
+            '--net',
+            '--',
+            'setpriv',
+            f'--reuid={user}',
+            f'--regid={user}',
+            '--init-groups',
+            'env',
+            '-i',
+            f'HOME={home}',
+            f'USER={user}',
+            f'XDG_RUNTIME_DIR={runtime}',
+            f'TMPDIR={tmp}',
+            # No session bus: otherwise the server autolaunches one, which then
+            # starts portals under this throwaway account.
+            'DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent',
+            'PATH=/usr/bin',
+            'dms',
+            'debug-srv',
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        sockets = wait_until(
+            'Dux server socket for the new account', lambda: sorted(runtime.rglob('*.sock')), timeout=30
+        )
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(60)
+            client.connect(str(sockets[0]))
+            client.sendall(json.dumps({'id': 1, 'method': 'themes.listInstalled'}).encode() + b'\n')
+            stream = client.makefile('r', encoding='utf-8')
+            for line in stream:
+                reply = json.loads(line)
+                if reply.get('id') == 1:
+                    break
+            else:
+                raise AssertionError('Dux server closed without answering themes.listInstalled')
+        assert 'error' not in reply, reply
+        return sorted(theme['name'] for theme in reply['result'] or [])
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
+        subprocess.run(['pkill', '-KILL', '-u', user], check=False)
+        wait_until(
+            f'No processes left for {user}',
+            lambda: subprocess.run(['pgrep', '-u', user], stdout=subprocess.DEVNULL, check=False).returncode == 1,
+        )
+
+
+def bundled_themes():
+    # Negative control: an account made from an empty skel must list none of
+    # them, so our skel is what puts them there.
+    empty = Path('/tmp/dux-empty-skel')
+    empty.mkdir(exist_ok=True)
+    accounts = {'dux-theme-check': [], 'dux-theme-control': ['-k', str(empty)]}
+    # accounts-daemon logs an export clash (failing the journal gate) when a
+    # uid freed moments ago is reused. So both accounts exist at once, and as
+    # system accounts (-r, still seeded from skel by -m) they stay clear of the
+    # uid account-seeded just freed.
+    for user, skel in accounts.items():
+        run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
+        run('useradd', '-r', '-m', *skel, '-s', '/bin/bash', user)
+    try:
+        listed = installed_dux_themes('dux-theme-check')
+        control = installed_dux_themes('dux-theme-control')
+    finally:
+        for user in accounts:
+            run('userdel', '-r', user)
+        empty.rmdir()
+    assert set(listed) >= BUNDLED_THEMES, f'Dux lists {listed}, missing {sorted(BUNDLED_THEMES - set(listed))}'
+    assert not BUNDLED_THEMES & set(control), f'Control account unexpectedly lists {control}'
+    wallpapers = sorted(p.name for p in Path('/usr/share/backgrounds/arch-niri-dux').glob('*.jpg'))
+    assert len(wallpapers) == len(BUNDLED_THEMES), wallpapers
+    record('bundled-themes', {'offline_listed': listed, 'control_listed': control, 'wallpapers': wallpapers})
+
+
 def session_path():
     # Exercise compositor command lookup with a disposable local executable.
     account = pwd.getpwnam('tester')
@@ -609,6 +717,7 @@ if __name__ == '__main__':
             'themes': themes,
             'wallpaper': wallpaper,
             'account-seeded': account_seeded,
+            'bundled-themes': bundled_themes,
             'session-path': session_path,
             'onboarding-screen': lambda: screenshot('02-onboarding.png'),
             'failure-screenshot': lambda: screenshot('failure.png'),
