@@ -16,22 +16,15 @@ Item {
     property string trigger: ">"
 
     property var rows: []
-    // Toggle marks are live state, so rows are listed again whenever the query
-    // changes (each keystroke, and each launcher open), after a row ran, and
-    // once a listing is half a second old. The refresh a finished listing
-    // requests asks with the same query within Dux's 16 ms plugin-phase timer
-    // (Controller.qml), so it is served from the rows and listing can't loop.
-    property var listedFor: null
-    property double listedAt: 0
-    property var listingFor: null
-    property var wanted: null
+    property string listed: ""
+    property bool listAgain: false
 
-    // One listing runs at a time; the latest query waits for it.
-    function list(query) {
-        wanted = query;
-        if (lister.running)
+    // One listing runs at a time; a request during it lists once more after.
+    function list() {
+        if (lister.running) {
+            listAgain = true;
             return;
-        listingFor = query;
+        }
         lister.running = true;
     }
 
@@ -39,27 +32,33 @@ Item {
         id: lister
         command: ["arch-niri-dux-menu", "--list"]
         onRunningChanged: {
-            if (!running && root.wanted !== root.listingFor)
-                root.list(root.wanted);
+            if (!running && root.listAgain) {
+                root.listAgain = false;
+                root.list();
+            }
         }
         stdout: StdioCollector {
             onStreamFinished: {
+                // Only a change asks Dux to refresh. The getItems that refresh
+                // makes lists once more and finds nothing new, so a refresh
+                // can't request another one and listing can't loop.
+                if (text === root.listed)
+                    return;
+                root.listed = text;
                 root.rows = text.split("\n").filter(line => line).map(line => {
                     const [menu, label, icon, command, state] = line.split("|");
                     return { menu, label, icon, command, on: state === "on" };
                 });
-                root.listedFor = root.listingFor;
-                root.listedAt = Date.now();
                 root.pluginService?.requestLauncherUpdate("archNiriDuxMenu");
             }
         }
     }
 
     function getItems(query) {
-        // The age check covers reopening on the same query, for example from
-        // launcher history, after a toggle changed elsewhere.
-        if (query !== listedFor || Date.now() - listedAt > 500)
-            list(query);
+        // Toggles change outside the launcher too, so every request (each
+        // keystroke, each launcher open) lists again. This call answers from
+        // the last listing; a changed mark arrives as Dux's refresh.
+        list();
         const words = query.toLowerCase().split(/\s+/).filter(word => word);
         return rows.filter(row => {
             const text = (row.menu + " " + row.label).toLowerCase();
@@ -77,8 +76,6 @@ Item {
     }
 
     function executeItem(item) {
-        // A listing still running may predate this action, so drop it too.
-        listedFor = listingFor = null;
         Quickshell.execDetached(["bash", "-c", item.action]);
     }
 }
