@@ -133,6 +133,6 @@ on idle after 600 seconds on AC or battery, and outputs power off 60 seconds
 after locking on AC or battery. On battery the system also suspends 1800
 seconds after the idle lock (Dux restarts its idle timers when the screen
 locks, so about 40 idle minutes in all), so a forgotten laptop doesn't run
-flat; upstream Dux never suspends on idle. On AC nothing suspends. Dux's Stay
+flat; upstream Dux never suspends on idle. On AC there is no idle suspend. Dux's Stay
 awake toggle and apps that inhibit idle (video players) hold off the suspend.
 New accounts get these from `/etc/skel`; existing accounts keep their settings.
