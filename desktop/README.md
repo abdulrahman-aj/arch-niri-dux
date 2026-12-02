@@ -35,6 +35,11 @@ Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
 Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
 settings pages; Escape steps back a level, and a second press closes it.
 
+Mod+Shift+B and Mod+E go to the default browser and file manager (the
+`xdg-mime` handlers for https and folders). `arch-niri-dux-launch-or-focus`
+focuses the app's most recent window on any workspace, or launches the app
+when it has none.
+
 ## Applications and session defaults
 
 Fresh users get Papers (PDF), Loupe (images), Text Editor, Celluloid (video),
