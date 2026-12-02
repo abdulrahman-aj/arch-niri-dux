@@ -26,25 +26,45 @@ def verify(vm, passed):
     passed('Bloom material wallpaper is the fresh-user default and rendered')
     probe(vm, 'desktop', 'account-seeded', timeout=180)
     passed('New account receives the seeded desktop defaults')
+    verify_desktop_menu(vm, passed)
     verify_menu_search(vm, passed)
     verify_emoji(vm, passed)
+
+
+def verify_desktop_menu(vm, passed):
+    # Press the real chord, not a Niri spawn: the bind and the second-press
+    # close must both work while the launcher holds keyboard focus.
+    probe(vm, 'desktop', 'desktop-menu-closed')
+    vm.chord('meta_l', 'alt', 'spc')
+    probe(vm, 'desktop', 'desktop-menu-open')
+    vm.chord('meta_l', 'alt', 'spc')
+    probe(vm, 'desktop', 'desktop-menu-closed')
+    passed('Mod+Alt+Space shows the desktop menu and a second press closes it')
 
 
 def verify_menu_search(vm, passed):
     # Typing a desktop menu row's name in the launcher finds the row, and Enter
     # runs the same action the menu runs.
     probe(vm, 'desktop', 'menu-search-start')
-    vm.chord('meta_l', 'spc')
-    time.sleep(1)
-    vm.type_graphical('disturb')
-    # The plugin lists its rows in about 0.1 s after the second keystroke. OCR
-    # can't read the selected row, so settle instead. Only the plugin row
-    # toggles Do not disturb (Settings' row opens a page), so a missing row
-    # fails the probe below rather than passing.
-    time.sleep(3)
-    probe(vm, 'guest', 'screenshot', '02-menu-search.png')
-    vm.chord('ret')
-    probe(vm, 'desktop', 'menu-search-ran', timeout=60)
+    # OCR can't read the selected row, so Enter's effect is the readiness
+    # signal. Only the plugin row toggles Do not disturb; until the plugin has
+    # listed, Enter runs Settings' row, which opens a page. A missing row fails
+    # every attempt, and a slow first listing gets another one.
+    for attempt in range(1, 4):
+        vm.chord('meta_l', 'spc')
+        probe(vm, 'desktop', 'launcher-open')
+        vm.type_graphical('disturb')
+        time.sleep(1)
+        probe(vm, 'guest', 'screenshot', '02-menu-search.png')
+        vm.chord('ret')
+        try:
+            probe(vm, 'desktop', 'menu-search-ran', timeout=60)
+            break
+        except RuntimeError:
+            if attempt == 3:
+                raise
+            print(f'Launcher search attempt {attempt} missed the menu row; retrying.', flush=True)
+            probe(vm, 'desktop', 'menu-search-missed')
     passed('Launcher search finds the desktop menu Do not disturb row and Enter runs it')
 
 

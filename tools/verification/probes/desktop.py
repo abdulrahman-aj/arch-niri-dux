@@ -123,29 +123,40 @@ def niri_overrides():
     )
 
 
-def desktop_menu():
-    sheet = json.loads(user_command('dms', 'keybinds', 'show', 'niri', capture=True).stdout)
-    binds = {bind['key']: bind for group in sheet['binds'].values() for bind in group}
-    assert binds['Mod+Alt+Space']['action'] == 'spawn arch-niri-dux-menu', binds.get('Mod+Alt+Space')
+def launcher_shown():
+    layers = json.loads(user_command('niri', 'msg', '-j', 'layers', capture=True).stdout)
+    # Dux 2.1.2 maps its "dms:spotlight" layer only while the launcher is shown.
+    return any(layer['namespace'] == 'dms:spotlight' for layer in layers)
 
-    def menu_processes():
-        pattern = '^(/bin/bash /usr/bin/arch-niri-dux-menu|dms dmenu)'
-        listed = subprocess.run(
-            ['pgrep', '-u', 'tester', '-a', '-f', pattern], stdout=subprocess.PIPE, text=True, check=False
-        )
-        return listed.stdout.splitlines()
 
-    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
-    wait_until('Desktop menu waiting in dms dmenu', lambda: any('dms dmenu' in line for line in menu_processes()))
-    # A second press closes the menu; a new dmenu session would otherwise strand
-    # the first instance and its client.
-    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
-    wait_until('Second press closed the desktop menu', lambda: not menu_processes(), timeout=15)
-    record('desktop-menu', {'bind': 'Mod+Alt+Space', 'opens': True, 'second_press_closes': True})
+def menu_processes():
+    pattern = '^(/bin/bash /usr/bin/arch-niri-dux-menu|dms dmenu)'
+    listed = subprocess.run(
+        ['pgrep', '-u', 'tester', '-a', '-f', pattern], stdout=subprocess.PIPE, text=True, check=False
+    )
+    return listed.stdout.splitlines()
+
+
+def desktop_menu_open():
+    wait_until(
+        'Desktop menu shown by the launcher',
+        lambda: launcher_shown() and any('dms dmenu' in line for line in menu_processes()),
+        timeout=15,
+    )
+    screenshot('02-desktop-menu.png')
+
+
+def desktop_menu_closed():
+    # No orphans: a stranded shell or dmenu client would reopen or block the menu.
+    wait_until('Desktop menu closed', lambda: not launcher_shown() and not menu_processes(), timeout=15)
 
 
 def do_not_disturb():
     return user_command('dms', 'ipc', 'call', 'notifications', 'getDoNotDisturb', capture=True).stdout.strip() == 'true'
+
+
+def launcher_open():
+    wait_until('Launcher shown', launcher_shown, timeout=15)
 
 
 def menu_search_start():
@@ -154,11 +165,18 @@ def menu_search_start():
 
 def menu_search_ran():
     before = json.loads(Path('/run/verify/menu-search.json').read_text())['do_not_disturb_before']
-    wait_until('Launcher result toggled Do not disturb', lambda: do_not_disturb() != before, timeout=15)
+    wait_until('Launcher result toggled Do not disturb', lambda: do_not_disturb() != before, timeout=10)
     # Leave the desktop as the stage found it.
     user_command('dms', 'ipc', 'call', 'notifications', 'toggleDoNotDisturb')
     wait_until('Do not disturb restored', lambda: do_not_disturb() == before, timeout=15)
     record('menu-search', {'do_not_disturb_before': before, 'toggled_from_launcher': True})
+
+
+def menu_search_missed():
+    # A missed Enter ran Settings' row, which opens its page, or nothing.
+    user_command('dms', 'ipc', 'call', 'settings', 'close')
+    user_command('dms', 'ipc', 'call', 'spotlight', 'close')
+    wait_until('Launcher closed', lambda: not launcher_shown(), timeout=15)
 
 
 def clipboard():
@@ -230,7 +248,6 @@ def desktop():
     )
     fonts()
     niri_overrides()
-    desktop_menu()
     user_command('niri', 'validate')
     user_command('gh', '--version')
     user_command('git', '--version')
@@ -632,9 +649,12 @@ if __name__ == '__main__':
         {
             'desktop': desktop,
             'niri-overrides': niri_overrides,
-            'desktop-menu': desktop_menu,
+            'desktop-menu-open': desktop_menu_open,
+            'desktop-menu-closed': desktop_menu_closed,
+            'launcher-open': launcher_open,
             'menu-search-start': menu_search_start,
             'menu-search-ran': menu_search_ran,
+            'menu-search-missed': menu_search_missed,
             'emoji-start': emoji_start,
             'emoji-copied': emoji_copied,
             'greeter': greeter,
