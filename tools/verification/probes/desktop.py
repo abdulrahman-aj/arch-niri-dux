@@ -179,6 +179,20 @@ def menu_search_missed():
     wait_until('Launcher closed', lambda: not launcher_shown(), timeout=15)
 
 
+def clipboard():
+    return user_command('wl-paste', '--no-newline', '--type', 'text/plain', capture=True).stdout
+
+
+def emoji_start():
+    user_command('wl-copy', 'before-emoji-pick')
+    wait_until('Clipboard holds the sentinel', lambda: clipboard() == 'before-emoji-pick', timeout=15)
+
+
+def emoji_copied():
+    wait_until('Emoji pick reached the clipboard', lambda: clipboard() == '\N{GRINNING FACE}', timeout=15)
+    record('emoji-picker', {'chord': 'Mod+Ctrl+E', 'query': 'grinning face', 'clipboard': clipboard()})
+
+
 def desktop():
     versions = run('pacman', '-Q', 'arch-niri-dux', 'arch-niri-dux-baseline', stdout=subprocess.PIPE).stdout
     owned = [
@@ -641,6 +655,8 @@ if __name__ == '__main__':
             'menu-search-start': menu_search_start,
             'menu-search-ran': menu_search_ran,
             'menu-search-missed': menu_search_missed,
+            'emoji-start': emoji_start,
+            'emoji-copied': emoji_copied,
             'greeter': greeter,
             'fonts': fonts,
             'dux-components': dux_components,

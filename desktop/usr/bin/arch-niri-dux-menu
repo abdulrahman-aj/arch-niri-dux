@@ -33,6 +33,7 @@ Capture|Screenshot region|screenshot_region|dms screenshot|
 Capture|Screenshot window|select_window|dms screenshot window|
 Capture|Screenshot screen|fullscreen|dms screenshot full|
 Capture|Pick a color|colorize|dms ipc call color-picker toggle|
+Capture|Pick an emoji|emoji_emotions|arch-niri-dux-emoji|
 Toggle|Night light|nightlight|dms ipc call night toggle|dms ipc call night status
 Toggle|Do not disturb|do_not_disturb_on|dms ipc call notifications toggleDoNotDisturb|dms ipc call notifications getDoNotDisturb
 Toggle|Stay awake|coffee|dms ipc call inhibit toggle|dms ipc call inhibit status

@@ -43,6 +43,46 @@ and clipboard results (`config.d/00-arch-niri-dux-menu-search.json`).
 Existing accounts can enable "Desktop Menu" in Settings › Plugins; their
 Settings results stay first.
 
+Mod+Ctrl+E (or Capture › Pick an emoji) runs `arch-niri-dux-emoji`, which
+opens the launcher on the emoji plugin with the trigger set in the plugin's
+settings (`:e` by default). Enter copies the pick; Shift+Enter pastes it into
+the focused window. New accounts enable the plugin and keep emoji out of
+ordinary launcher searches. Where the plugin is off, as on accounts made
+before it shipped, the chord opens Settings › Plugins to turn on "Emoji &
+Unicode Launcher". Where it has no usable trigger, the chord opens the
+plugin's settings page to set one, because Dux 2.1.2 can't open a launcher
+plugin directly.
+
+`dms-plugins/emojiLauncher` is devnullvoid/dms-emoji-launcher 1.7.4 (commit
+`cd7bbba`, MIT; see its `LICENSE`) from Dux's plugin registry, vendored so the
+ISO ships it offline. It keeps upstream's six runtime files: `catalog.js`,
+`defaultData.js`, `EmojiLauncher.qml`, `EmojiLauncherSettings.qml`,
+`plugin.json` and `LICENSE`. Upstream has no release tags, so refresh all six
+together from one upstream commit and update the version and commit here.
+They are verbatim except for two changes, marked `arch-niri-dux` where they
+add code:
+
+- "Paste on Select" is gone. It typed with `wtype`, which the desktop doesn't
+  ship, and Shift+Enter already pastes through Dux. The settings page drops
+  its toggle, and `EmojiLauncher.qml` no longer reads, saves or runs it; a
+  saved value stays on disk unused.
+- The settings page can turn off `noTrigger`, which Dux checks before the
+  trigger. While it is on, the Trigger field reads empty, and typing a
+  trigger there turns it off. The page's empty-trigger repair also checks the
+  trigger's type.
+
+Left out: data/, scripts/, tests/, README,
+AGENTS.md, .github/ and the screenshot. Dux counts the plugin as an installed
+system plugin, so its updates come with this package, not the registry.
+
+Upstream's `scripts/generate_catalog.py` builds `catalog.js` from its data/
+lists: Terminal Root's emoji names (<https://terminalroot.com/emojis.txt>,
+credited upstream), Latin-extended letters and math symbols with their
+Unicode character names, and a Nerd Font glyph-name export. `defaultData.js`
+is a curated list from upstream's earlier plugin that the catalog merges into.
+None of these lists carries a licence notice of its own, and Terminal Root's
+list states none.
+
 ## Applications and session defaults
 
 Fresh users get Papers (PDF), Loupe (images), Text Editor, Celluloid (video),
