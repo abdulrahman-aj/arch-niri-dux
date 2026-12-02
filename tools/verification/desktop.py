@@ -97,7 +97,7 @@ def verify_emoji(vm, passed):
     # Omarchy's chord opens the launcher on the emoji plugin; Enter copies.
     probe(vm, 'desktop', 'emoji-start')
     vm.chord('meta_l', 'ctrl', 'e')
-    time.sleep(1)
+    probe(vm, 'desktop', 'launcher-open')
     # "grinning" alone ranks a cat first; the full name ranks this face first.
     vm.type_graphical('grinning')
     vm.chord('spc')

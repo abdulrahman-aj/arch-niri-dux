@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""Open Dux's launcher on the emoji plugin, for Mod+Ctrl+E and Capture › Pick an emoji.
+
+The plugin's trigger is a user setting, so this resolves it the way Dux 2.1.2's
+PluginService.getPluginTrigger does instead of assuming the manifest's ":e".
+"""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def main():
+    config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
+    try:
+        settings = json.loads((config / 'dms/plugin_settings.json').read_text()).get('emojiLauncher', {})
+    except (OSError, ValueError):
+        settings = {}
+    toggle = sys.argv[1:] == ['--toggle']
+    if not settings.get('enabled'):
+        # Accounts made before the plugin shipped have it off, and a trigger
+        # query would only run an ordinary search; offer the switch instead.
+        call = ['settings', 'openWith', 'plugins']
+    elif settings.get('noTrigger'):
+        # An always-active plugin answers ordinary searches.
+        call = ['spotlight', 'toggle' if toggle else 'open']
+    else:
+        query = settings.get('trigger', ':e') + ' '
+        call = ['spotlight', 'toggleQuery' if toggle else 'openQuery', query]
+    subprocess.run(['dms', 'ipc', 'call', *call], stdout=subprocess.DEVNULL, check=False)
+
+
+if __name__ == '__main__':
+    main()
