@@ -1,0 +1,156 @@
+#!/bin/bash
+# One keyboard menu for everyday desktop tasks, after Omarchy's omarchy-menu.
+# Dux's launcher draws each level (`dms dmenu`); rows open Dux's own panels and
+# settings pages, so the menu adds a path to features rather than new ones.
+# Escape in a submenu returns to the top level; Escape there closes the menu.
+set -u
+
+ipc() { dms ipc call "$@" >/dev/null; }
+
+open_url() { setsid -f xdg-open "$1" >/dev/null 2>&1; }
+
+# A row is "Label|material-icon", plus "|on" for a toggle that is on. The
+# label is what dmenu prints back; an on row is highlighted and checked.
+rows() {
+    local row label glyph state
+    for row; do
+        IFS='|' read -r label glyph state <<<"${row}"
+        if [[ ${state} == on ]]; then
+            printf '%s\0icon\x1fmaterial:%s\x1factive\x1ftrue\x1fdisplay\x1f%s  ✓\n' "${label}" "${glyph}" "${label}"
+        else
+            printf '%s\0icon\x1fmaterial:%s\n' "${label}" "${glyph}"
+        fi
+    done
+}
+
+# menu PROMPT ICON ROW... sets REPLY to the chosen label, or empty on Escape.
+menu() {
+    local prompt=$1 icon=$2
+    shift 2
+    # Only printf runs in rows; dmenu's status (Escape) is the one that matters.
+    # shellcheck disable=SC2312
+    REPLY=$(rows "$@" | dms dmenu --no-custom --disable-history -p "${prompt}" --icon "${icon}") || REPLY=''
+}
+
+# Prints "on" when a Dux status query reports the feature enabled.
+is_on() {
+    local status
+    status=$(dms ipc call "$@" 2>/dev/null) || return 0
+    case ${status} in true | dark | *enabled*) echo on ;; *) ;; esac
+}
+
+main_menu() {
+    menu Go apps \
+        'Apps|apps' 'Learn|school' 'Capture|screenshot_region' 'Toggle|toggle_on' \
+        'Style|palette' 'Setup|tune' 'Update|system_update' 'About|info' 'System|power_settings_new'
+    case ${REPLY} in
+        Apps) ipc spotlight openWith apps ;;
+        Learn) learn_menu ;;
+        Capture) capture_menu ;;
+        Toggle) toggle_menu ;;
+        Style) style_menu ;;
+        Setup) setup_menu ;;
+        Update) ipc settings openWith updater ;;
+        About) ipc settings openWith about ;;
+        System) ipc powermenu open ;;
+        *) ;;
+    esac
+}
+
+learn_menu() {
+    menu Learn school \
+        'Keybindings|keyboard' 'Welcome tour|waving_hand' 'Niri manual|menu_book' \
+        'Arch Wiki|menu_book' 'Arch Niri Dux|menu_book'
+    case ${REPLY} in
+        Keybindings) ipc keybinds open niri ;;
+        'Welcome tour') ipc welcome open ;;
+        'Niri manual') open_url https://niri-wm.github.io/niri/ ;;
+        'Arch Wiki') open_url https://wiki.archlinux.org/ ;;
+        'Arch Niri Dux') open_url https://github.com/abdulrahman-aj/arch-niri-dux#readme ;;
+        *) main_menu ;;
+    esac
+}
+
+capture_menu() {
+    menu Capture screenshot_region \
+        'Screenshot region|screenshot_region' 'Screenshot window|select_window' \
+        'Screenshot screen|fullscreen' 'Pick a color|colorize'
+    case ${REPLY} in
+        # exec: a region pick outlives the menu, and a second press kills menu shells.
+        'Screenshot region') exec dms screenshot ;;
+        'Screenshot window') exec dms screenshot window ;;
+        'Screenshot screen') exec dms screenshot full ;;
+        'Pick a color') ipc color-picker toggle ;;
+        *) main_menu ;;
+    esac
+}
+
+# Toggle rows read live state, so the menu marks what is on now.
+toggle_menu() {
+    local night dnd awake dark
+    night=$(is_on night status)
+    dnd=$(is_on notifications getDoNotDisturb)
+    awake=$(is_on inhibit status)
+    dark=$(is_on theme getMode)
+    menu Toggle toggle_on \
+        "Night light|nightlight|${night}" "Do not disturb|do_not_disturb_on|${dnd}" \
+        "Stay awake|coffee|${awake}" "Dark mode|dark_mode|${dark}"
+    case ${REPLY} in
+        'Night light') ipc night toggle ;;
+        'Do not disturb') ipc notifications toggleDoNotDisturb ;;
+        'Stay awake') ipc inhibit toggle ;;
+        'Dark mode') ipc theme toggle ;;
+        *) main_menu ;;
+    esac
+}
+
+style_menu() {
+    menu Style palette 'Wallpaper|wallpaper' 'Theme and colors|palette' 'Bar|toolbar'
+    case ${REPLY} in
+        Wallpaper) ipc dash open wallpaper ;;
+        'Theme and colors') ipc settings openWith theme ;;
+        Bar) ipc settings openWith dankbar ;;
+        *) main_menu ;;
+    esac
+}
+
+setup_menu() {
+    menu Setup tune \
+        'Displays|monitor' 'Network|wifi' 'Bluetooth|bluetooth' 'Sound|volume_up' \
+        'Keyboard shortcuts|keyboard' 'Default apps|apps' 'All settings|settings' 'Diagnose|stethoscope'
+    case ${REPLY} in
+        Displays) ipc settings openWith displays ;;
+        Network) ipc settings openWith network ;;
+        Bluetooth) ipc control-center openWith bluetooth ;;
+        Sound) ipc settings openWith audio ;;
+        'Keyboard shortcuts') ipc settings openWith keybinds ;;
+        'Default apps') ipc settings openWith default_apps ;;
+        'All settings') ipc settings open ;;
+        Diagnose) ipc welcome doctor ;;
+        *) main_menu ;;
+    esac
+}
+
+# A second press closes the open menu, as Omarchy's does. A new dmenu session
+# does not end an old client, so the old instance and its waiting `dms dmenu`
+# are ended here. Shells go first: a shell that saw its dmenu exit would open
+# the top level again. Subshells share the instance's command line, which
+# (unlike the 15-character comm) cannot collide with arch-niri-dux-migrate.
+close_open_menu() {
+    local pids pid kids targets=''
+    pids=$(pgrep -u "${UID}" -f -x '/bin/bash /usr/bin/arch-niri-dux-menu') || return 1
+    for pid in ${pids}; do
+        [[ ${pid} == "$$" ]] || targets+=" ${pid}"
+    done
+    [[ -n ${targets} ]] || return 1
+    for pid in ${targets}; do
+        kids=$(pgrep -P "${pid}" -x dms) && targets+=" ${kids}"
+    done
+    # kill signals in argument order, so the shells end before their clients.
+    # shellcheck disable=SC2086 # A list of PIDs, split on purpose.
+    kill ${targets} 2>/dev/null
+    ipc spotlight close
+    return 0
+}
+
+close_open_menu || main_menu
