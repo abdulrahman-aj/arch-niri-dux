@@ -38,7 +38,8 @@ settings pages; Escape steps back a level, and a second press closes it.
 Mod+Shift+B and Mod+E go to the default browser and file manager (the
 `xdg-mime` handlers for https and folders). `arch-niri-dux-launch-or-focus`
 focuses the app's most recent window on any workspace, or launches the app
-when it has none.
+when it has none. For Dux Files it runs `dfiles show` instead: Files' Open/Save
+dialogs for other apps look like its main windows to niri.
 
 ## Applications and session defaults
 
