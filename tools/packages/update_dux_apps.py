@@ -46,14 +46,6 @@ VENDORED_SOURCES = {
 }
 
 
-def srcinfo(text):
-    """Map each .SRCINFO key to its values in order (sources pair with checksums by index)."""
-    fields = {}
-    for key, value in re.findall(r'^\s*(\S+) = (.*)$', text, re.MULTILINE):
-        fields.setdefault(key, []).append(value)
-    return fields
-
-
 def set_version(pkgbuild, version):
     for key, value in (('pkgver', version), ('pkgrel', '1')):
         pkgbuild, count = re.subn(rf'^{key}=[0-9]+(?:\.[0-9]+)*$', f'{key}={value}', pkgbuild, flags=re.MULTILINE)
@@ -119,7 +111,7 @@ def unprivileged(work, *arguments):
 
 def bump(root, recipe):
     source = root / 'packages/dux-apps' / recipe['name']
-    fields = srcinfo((source / '.SRCINFO').read_text())
+    fields = apps.srcinfo((source / '.SRCINFO').read_text())
     repository = fields['url'][0]
     if not re.fullmatch(r'https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+', repository):
         raise ValueError(f'Upstream is not a GitHub repository: {repository}')
@@ -143,7 +135,7 @@ def bump(root, recipe):
         # makepkg -g downloads every architecture's sources and prints their checksums.
         (work / 'PKGBUILD').write_text(set_checksums(pkgbuild, unprivileged(work, 'makepkg', '-g')))
         text = unprivileged(work, 'makepkg', '--printsrcinfo')
-        check_sources(srcinfo(text), repository, release)
+        check_sources(apps.srcinfo(text), repository, release)
         (work / '.SRCINFO').write_text(text)
         for name in recipe['files']:
             shutil.copyfile(work / name, source / name)

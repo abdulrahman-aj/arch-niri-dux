@@ -7,6 +7,7 @@
 # their own judgement rows (flagged "no judgement row") and cite the nearest
 # reviewed family instead.
 virt/tdx: TDX not supported by the host platform # H-011: kernel probes Intel TDX on QEMU; expected one-liner
+kernel: to (colour|mono) frame buffer device [0-9]+x[0-9]+$ # no judgement row; orphaned tail of the info-level "Console: switching to colour frame buffer device" line: drivers/tty/vt/vt.c do_bind_con_driver prints it with pr_info + pr_cont, and when another CPU logs in between (H-011's TDX warning, same second) the continuation becomes its own record at the default warning level; seen once in 18 kept verify runs (2026-12-01)
 Activation request for 'org\.freedesktop\.home1' failed: The systemd unit 'dbus-org\.freedesktop\.home1\.service' could not be found\. # G-215: org.freedesktop.home1 activation fails because systemd-homed is deliberately absent
 accounts-daemon\[<PID>\]: couldn't list homed users: .*home1.* # G-215: no systemd-homed in the VM, surfaced via accounts-daemon
 accounts-daemon\[<PID>\]: Unable to open /etc/tcb: No such file or directory # no judgement row (below the row threshold); accounts-daemon tcb backend absent in the VM, same absent-backend family as G-215

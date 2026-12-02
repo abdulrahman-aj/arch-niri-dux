@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Guided persistent test-drive VMs for humans (`make try`).
 
-Disks persist under ~/.local/share/arch-niri-dux/try/<name>/; every open
-attaches the VM's stored install source (release or checkout ISO) with the
-disk first in boot order."""
+Disks persist under ~/.local/share/arch-niri-dux/try/<name>/; opening a VM
+whose disk is still blank attaches its stored install source (release or
+checkout ISO) behind the disk in boot order."""
 
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -31,6 +32,10 @@ DEFAULT_RAM_GIB = 8
 DEFAULT_DISK_GIB = 48
 # An installed VM's qcow2 measured 5.6-6.0 GiB; the rest is room to use it.
 VM_SPACE = 8 * 1024**3
+# A fresh qcow2 allocates under 1 MiB and the live installer never writes to
+# the target disk, so anything below this has never been installed to. An
+# install writes several GiB.
+BLANK_DISK_BYTES = 64 * 1024**2
 RELEASE = 'release'
 DEVELOPMENT = 'development'
 # Release ISOs come from `make iso`; checkout ISOs from `make iso-development`
@@ -63,9 +68,15 @@ def _run_gum(args, **kwargs):
         raise GumMissingError(GUM_MISSING)
 
 
-def gum_choose(header, options):
-    """Return the picked option, or None when the user backs out (Esc/Ctrl-C)."""
-    completed = _run_gum(['choose', '--header', header, *options], stdout=subprocess.PIPE, text=True)
+def gum_choose(header, options, labels=None):
+    """Return the picked option, or None when the user backs out (Esc/Ctrl-C).
+    labels maps an option to the text shown for it."""
+    args = ['choose', '--header', header]
+    if labels:
+        # gum then needs label<TAB>value for every option; names and branches hold no tabs.
+        args += ['--label-delimiter', '\t']
+        options = [f'{labels.get(option, option)}\t{option}' for option in options]
+    completed = _run_gum([*args, *options], stdout=subprocess.PIPE, text=True)
     if completed.returncode != 0:
         return None
     return completed.stdout.strip()
@@ -202,15 +213,21 @@ def parse_disk_size(text, ram_gib):
     raise ValueError('Enter a positive whole number.')
 
 
-def ask_name():
+def ask_name(base=None):
     while True:
         name = gum_input('VM name', 'Letters, digits, dot, dash or underscore', DEFAULT_NAME)
         if name is None:
             return None
         try:
-            return parse_vm_name(name)
+            name = parse_vm_name(name)
         except ValueError as error:
             print(error)
+            continue
+        # Checked here, not only in create_vm, so a taken name does not cost the remaining prompts.
+        if vm_dir(name, base).exists():
+            print(f"VM '{name}' already exists; pick another name.")
+            continue
+        return name
 
 
 def ask_positive_int(label, default):
@@ -255,6 +272,9 @@ def iso_for_kind(kind):
     out = Path(os.environ.get('TRY_OUT_DIR', str(ROOT / 'out')))
     if kind == DEVELOPMENT:
         candidates = sorted(out.glob('*-development.iso'))
+        # An ISO built from this exact checkout, such as one copied in from
+        # another machine, beats a newer-dated one built from other code.
+        candidates = [iso for iso in candidates if not checkout_changed_since(iso)] or candidates
     else:
         candidates = sorted(path for path in out.glob('*.iso') if not path.name.endswith('-development.iso'))
     return candidates[-1] if candidates else None
@@ -265,6 +285,68 @@ def checkout_changed_since(iso):
         return iso.with_suffix('.iso.source').read_text().strip() != source_identity(ROOT)
     except (subprocess.CalledProcessError, OSError):
         return True
+
+
+# host.sh hashes an empty `git diff HEAD` for a clean tree.
+CLEAN_DIFF = hashlib.sha256(b'').hexdigest()
+
+
+def git_output(*args):
+    completed = subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, text=True, check=False)
+    return completed.stdout.strip() if completed.returncode == 0 else ''
+
+
+def branch_of(commit):
+    """A local branch name for commit, like `main~2`, or '' when none holds it.
+
+    The current branch comes first: a commit often sits on several branches,
+    and the one checked out is the one the human means."""
+    current = git_output('symbolic-ref', '--quiet', '--short', 'HEAD')
+    patterns = [f'refs/heads/{current}'] if current else []
+    for pattern in [*patterns, 'refs/heads/*']:
+        name = git_output('name-rev', '--name-only', '--no-undefined', f'--refs={pattern}', commit)
+        if name:
+            return name
+    return ''
+
+
+def describe_source(identity):
+    """Short commit, its branch and an uncommitted-changes note from an .iso.source identity."""
+    commit, _, diff = identity.strip().partition('\n')
+    if not commit:
+        return 'an unknown commit'
+    branch = branch_of(commit)
+    text = commit[:7] + (f' ({branch})' if branch else '')
+    if diff.strip() != CLEAN_DIFF:
+        # The diff hash tells apart builds of one commit with different edits.
+        text += f' with uncommitted changes (diff {diff.strip()[:7]})'
+    return text
+
+
+def iso_origin(iso):
+    """The source commit of a checkout ISO, or '' for a release ISO (it has no .iso.source)."""
+    try:
+        return describe_source(iso.with_suffix('.iso.source').read_text())
+    except OSError:
+        return ''
+
+
+def describe_iso(iso):
+    origin = iso_origin(iso)
+    return f'{iso.name}, built from {origin}' if origin else iso.name
+
+
+def installed_from(directory):
+    """What the VM was installed from, or '' for one installed before make try recorded it."""
+    try:
+        return (directory / 'installed-from').read_text().strip()
+    except OSError:
+        return ''
+
+
+def vm_label(directory):
+    origin = installed_from(directory)
+    return f'{directory.name}  · {origin}' if origin else directory.name
 
 
 def gib(size):
@@ -562,17 +644,35 @@ def run_build(kind):
     return False
 
 
-def ensure_iso(kind):
+def disk_is_blank(disk):
+    return disk.stat().st_blocks * 512 < BLANK_DISK_BYTES
+
+
+def ensure_iso(kind, blank):
+    """The ISO to attach, or None; builds a missing or stale one only for a blank disk.
+
+    A blank disk installs from the ISO, so building defaults to yes: installing
+    old code would defeat the test. An installed disk boots alone, without
+    asking: attached, the ISO would be the firmware's fallback for a disk an
+    unfinished install left unbootable, so it could install code nobody chose.
+    Only blank disks install, so what a VM was installed from stays knowable."""
+    if not blank:
+        return None
     iso = iso_for_kind(kind)
+    stale = iso is not None and kind == DEVELOPMENT and checkout_changed_since(iso)
     if iso is None:
-        reason, default_yes = f'No {kind} installer ISO in out/ yet.', True
-    elif kind == DEVELOPMENT and checkout_changed_since(iso):
-        reason, default_yes = 'This checkout changed since the checkout ISO was built.', False
+        reason = f'No {kind} installer ISO in out/ yet.'
+    elif stale:
+        try:
+            here = describe_source(source_identity(ROOT))
+        except (subprocess.CalledProcessError, OSError):
+            here = 'a commit git cannot read'
+        reason = f'The checkout ISO is out of date.\nISO:      {describe_iso(iso)}\nCheckout: {here}'
     else:
         return iso.resolve()
+    gum_style(reason, warning=True)
     minutes = round(sum(seconds for _, _, seconds in BUILD_STAGES[kind]) / 60)
-    prompt = f'{reason} Build it now? That takes about {minutes} minutes.'
-    if gum_confirm(prompt, default_yes):
+    if gum_confirm(f'Build the {kind} ISO now? That takes about {minutes} minutes.', True):
         if not run_build(kind):
             raise SystemExit(f'The {kind} ISO was not built, so the VM did not start.')
         iso = iso_for_kind(kind) or iso
@@ -607,8 +707,9 @@ def build_qemu_command(*, code, variables, disk, iso, ram_gib, gl):
     command += ['-drive', f'if=none,id=target-disk,format=qcow2,file={disk}']
     command += ['-device', 'virtio-blk-pci,drive=target-disk,bootindex=1']
     command += ['-nic', 'user,model=virtio-net-pci']
-    command += ['-drive', f'if=none,id=install-media,format=raw,readonly=on,file={iso}']
-    command += ['-device', 'qemu-xhci', '-device', 'usb-storage,drive=install-media,bootindex=2']
+    if iso is not None:
+        command += ['-drive', f'if=none,id=install-media,format=raw,readonly=on,file={iso}']
+        command += ['-device', 'qemu-xhci', '-device', 'usb-storage,drive=install-media,bootindex=2']
     return command
 
 
@@ -651,11 +752,17 @@ def open_vm(name, base=None):
     if not variables.exists():
         shutil.copyfile(template, variables)
     choices = read_choices(directory)
-    iso = ensure_iso(choices['source'])
+    blank = disk_is_blank(disk)
+    iso = ensure_iso(choices['source'], blank)
     render = Path(os.environ.get('QEMU_RENDER_NODE', '/dev/dri/renderD128'))
     gl = os.access(render, os.R_OK | os.W_OK)
     command = build_qemu_command(code=code, variables=variables, disk=disk, iso=iso, ram_gib=choices['ram_gib'], gl=gl)
-    print(f"Booting '{name}' from its disk, with {iso.name} attached as the installer.")
+    if blank:
+        print(f"Booting '{name}' to install from {describe_iso(iso)}.")
+    else:
+        origin = installed_from(directory)
+        print(f"Booting '{name}' from its installed disk" + (f', installed from {origin}.' if origin else '.'))
+        print('If it does not boot (for example, an unfinished install), delete it and create it again.')
     log_path = directory / 'qemu.log'
     start = time.monotonic()
 
@@ -663,7 +770,9 @@ def open_vm(name, base=None):
         return [
             f'{CYAN}{SPINNER[tick % len(SPINNER)]}{RESET} {BOLD}{name}{RESET} is running  {clock(time.monotonic() - start)}'
             f'  {DIM}disk {gib(disk.stat().st_blocks * 512)}{RESET}',
-            f'{DIM}Install in the VM window, then quit it to come back here. Reopen boots the installed system.{RESET}',
+            f'{DIM}Install in the VM window, then quit it to come back here. Reopen boots the installed system.{RESET}'
+            if blank
+            else f'{DIM}Quit the VM window to come back here.{RESET}',
         ]
 
     # QEMU's own messages go to a log so they cannot scramble the status lines.
@@ -674,6 +783,10 @@ def open_vm(name, base=None):
         except KeyboardInterrupt:
             status = 0
     print(f'{name} ran for {clock(time.monotonic() - start)}; its disk now holds {gib(disk.stat().st_blocks * 512)}.')
+    # Only a boot that turned a blank disk into an installed one knows which
+    # ISO the system came from; later boots never read the ISO.
+    if blank and iso is not None and not disk_is_blank(disk):
+        (directory / 'installed-from').write_text((iso_origin(iso) or iso.name) + '\n')
     if status != 0:
         tail = log_path.read_text(errors='replace').splitlines()[-10:]
         raise SystemExit('\n'.join([f'QEMU exited with status {status}:', *tail, f'Full log: {log_path}']))
@@ -692,7 +805,7 @@ def create_flow(base=None):
     """Run the New VM prompts and boot the VM; return its name, or None when cancelled."""
     if not check_new_vm_space(base):
         return None
-    name = ask_name()
+    name = ask_name(base)
     if name is None:
         return None
     source = ask_source()
@@ -719,19 +832,21 @@ def interactive(base=None):
         print()
         return
     while True:
-        names = [path.name for path in list_vms(base)]
+        vms = list_vms(base)
+        names = [path.name for path in vms]
+        labels = {path.name: vm_label(path) for path in vms}
         options = [*names, NEW_LABEL]
         if names:
             options.append(DELETE_LABEL)
         header = 'Your test-drive VMs (Esc quits):' if names else 'No try VMs yet (Esc quits):'
         try:
-            choice = gum_choose(header, options)
+            choice = gum_choose(header, options, labels)
             if choice is None:
                 return
             if choice == NEW_LABEL:
                 create_flow(base)
             elif choice == DELETE_LABEL and names:
-                target = gum_choose('Delete which VM? (Esc keeps all)', names)
+                target = gum_choose('Delete which VM? (Esc keeps all)', names, labels)
                 if target is not None:
                     delete_vm(target, base)
             elif choice in names:

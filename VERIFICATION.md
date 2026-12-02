@@ -128,7 +128,12 @@ Without a qualifying fixture it stops; run `make verify` on a clean main checkou
 or pass `--fixture PATH` to override discovery. There is no fallback.
 `--directory` defaults to a fresh `out/fast-<timestamp>`; pass explicit
 paths to override either default. Keep `ACCEPTANCE-PASSED`,
-`install.json`, `inputs.json` and `OVMF_VARS.fd` next to the fixture disk. It checks ALPM
+`install.json`, `inputs.json` and `OVMF_VARS.fd` next to the fixture disk.
+The guest stays offline. When the new packages depend on something the
+fixture lacks, such as a package added to `packages/packages.target`, the
+host resolves it against the guest's pacman database, downloads it from the
+pinned archive date, checks digests and signatures like the ISO build, and
+installs it in the same transaction (`baseline-packages/`). It checks ALPM
 regeneration of the active Limine initramfs and boot menu without a manual
 rebuild, Niri validation, Dux shortcut editing/cheatsheet, enabled units and
 presets, greetd login, unlocked GNOME Keyring, loaded vendor systemd drop-ins
@@ -171,8 +176,18 @@ Drive the kept VM with `python3 -m tools.vm.console` (one driver at a time):
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug click <x_frac> <y_frac>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug key <qcode>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug probe <module> <function>
+./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug stage <apps|pdf|browser>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug poweroff
 ```
+
+`stage` reruns one full-verify stage against the kept guest, using host code
+from the checkout. On a verify-fast VM, apps (~100 s), pdf and browser
+(~8 s each) pass. Desktop and camera check first-run state that the fixture
+already used up (the verification calendar exists, camera permission is
+granted), so rerun those only on a full-verify guest that failed before that
+step. Guest code runs from the copy staged at start: after editing a probe or
+helper, copy it to the same path under `out/debug/` (e.g.
+`out/debug/tools/verification/probes/pdf.py`) before rerunning.
 
 Per iteration there is no ISO rebuild, reinstall or scheduler wait. The
 evidence directory is mounted in the guest at `/run/verify`, so copy a changed
