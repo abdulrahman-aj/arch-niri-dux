@@ -19,6 +19,15 @@ class EmojiEntryTests(unittest.TestCase):
         self.assertEqual(route({'enabled': True}), ['spotlight', 'toggleQuery', ':e '])
         self.assertEqual(route({'enabled': True, 'trigger': ';'}, toggle=False), ['spotlight', 'openQuery', '; '])
 
+    def test_trigger_set_on_the_settings_page_opens_the_picker(self):
+        # A Trigger edit on the plugin's page saves the trigger and turns
+        # noTrigger off together (EmojiLauncherSettings.qml saveValue).
+        for before in ({'noTrigger': True}, {'trigger': ''}, {'trigger': 5}):
+            with self.subTest(before=before):
+                self.assertEqual(route({'enabled': True, **before}), SET_TRIGGER)
+                edited = {'enabled': True, **before, 'trigger': ';', 'noTrigger': False}
+                self.assertEqual(route(edited), ['spotlight', 'toggleQuery', '; '])
+
     def test_plugin_off_or_unreadable_settings_offer_the_plugin_switch(self):
         for text in ('', 'not json', 'null', '[]', '{}', '{"emojiLauncher": null}', '{"emojiLauncher": "on"}'):
             with self.subTest(text=text):

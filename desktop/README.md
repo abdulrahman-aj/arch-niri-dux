@@ -59,10 +59,19 @@ ISO ships it offline. It keeps upstream's six runtime files: `catalog.js`,
 `defaultData.js`, `EmojiLauncher.qml`, `EmojiLauncherSettings.qml`,
 `plugin.json` and `LICENSE`. Upstream has no release tags, so refresh all six
 together from one upstream commit and update the version and commit here.
-They are verbatim except for "Paste on Select", which typed with `wtype`: the
-settings page drops its toggle, and `EmojiLauncher.qml` no longer runs `wtype`
-when a saved setting still has it on. The desktop doesn't ship `wtype`, and
-Shift+Enter already pastes through Dux. Left out: data/, scripts/, tests/, README,
+They are verbatim except for two changes, marked `arch-niri-dux` where they
+add code:
+
+- "Paste on Select" is gone. It typed with `wtype`, which the desktop doesn't
+  ship, and Shift+Enter already pastes through Dux. The settings page drops
+  its toggle, and `EmojiLauncher.qml` no longer reads, saves or runs it; a
+  saved value stays on disk unused.
+- The settings page can turn off `noTrigger`, which Dux checks before the
+  trigger. While it is on, the Trigger field reads empty, and typing a
+  trigger there turns it off. The page's empty-trigger repair also checks the
+  trigger's type.
+
+Left out: data/, scripts/, tests/, README,
 AGENTS.md, .github/ and the screenshot. Dux counts the plugin as an installed
 system plugin, so its updates come with this package, not the registry.
 

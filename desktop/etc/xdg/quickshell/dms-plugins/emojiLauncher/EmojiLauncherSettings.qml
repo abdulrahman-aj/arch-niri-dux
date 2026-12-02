@@ -7,10 +7,35 @@ PluginSettings {
     id: root
     pluginId: "emojiLauncher"
 
+    // arch-niri-dux: Dux ignores the trigger while noTrigger is on
+    // (PluginService.getPluginTrigger), and arch-niri-dux-emoji sends such
+    // users here. So the Trigger field reads empty while it is on, and a
+    // Trigger edit turns it off in the same change.
+    function loadValue(key, defaultValue) {
+        if (!pluginService?.loadPluginData)
+            return defaultValue;
+        if (key === "trigger" && pluginService.loadPluginData(pluginId, "noTrigger", false))
+            return "";
+        return pluginService.loadPluginData(pluginId, key, defaultValue);
+    }
+
+    function saveValue(key, value) {
+        if (!pluginService?.savePluginData || !hasPermission)
+            return;
+        if (key === "trigger" && pluginService.loadPluginData(pluginId, "noTrigger", false))
+            pluginService.savePluginData(pluginId, "noTrigger", false);
+        pluginService.savePluginData(pluginId, key, value);
+        settingChanged();
+    }
+
     Component.onCompleted: {
-        const currentTrigger = root.loadValue("trigger", ":e");
-        if (!currentTrigger || currentTrigger.trim().length === 0)
-            root.saveValue("trigger", ":e");
+        if (!pluginService?.loadPluginData)
+            return;
+        // arch-niri-dux: read the stored trigger, not the field's view of it,
+        // check its type before trim(), and leave noTrigger to a deliberate edit.
+        const currentTrigger = pluginService.loadPluginData(pluginId, "trigger", ":e");
+        if (typeof currentTrigger !== "string" || currentTrigger.trim().length === 0)
+            pluginService.savePluginData(pluginId, "trigger", ":e");
     }
 
     StyledText {
