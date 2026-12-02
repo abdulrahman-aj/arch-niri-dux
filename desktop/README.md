@@ -43,16 +43,33 @@ and clipboard results (`config.d/00-arch-niri-dux-menu-search.json`).
 Existing accounts can enable "Desktop Menu" in Settings › Plugins; their
 Settings results stay first.
 
-Mod+Ctrl+E (or Capture › Pick an emoji) opens the launcher on the emoji
-plugin (`:e`). Enter copies the pick; Shift+Enter pastes it into the focused
-window. New accounts enable the plugin and keep emoji out of ordinary launcher
-searches; existing accounts enable "Emoji & Unicode Launcher" in Settings ›
-Plugins. `dms-plugins/emojiLauncher` is devnullvoid/dms-emoji-launcher 1.7.4
-(commit `cd7bbba`, MIT) from Dux's plugin registry, vendored so the ISO ships
-it offline: its runtime files verbatim, without the upstream data/, scripts/,
-tests/, README, AGENTS.md, .github/ and screenshot. Dux counts it as an
-installed system plugin, so its updates come with this package, not the
-registry.
+Mod+Ctrl+E (or Capture › Pick an emoji) runs `arch-niri-dux-emoji`, which
+opens the launcher on the emoji plugin with the trigger set in the plugin's
+settings (`:e` by default). Enter copies the pick; Shift+Enter pastes it into
+the focused window. New accounts enable the plugin and keep emoji out of
+ordinary launcher searches. Where the plugin is off, as on accounts made
+before it shipped, the chord opens Settings › Plugins to turn on "Emoji &
+Unicode Launcher".
+
+`dms-plugins/emojiLauncher` is devnullvoid/dms-emoji-launcher 1.7.4 (commit
+`cd7bbba`, MIT; see its `LICENSE`) from Dux's plugin registry, vendored so the
+ISO ships it offline. It keeps upstream's six runtime files: `catalog.js`,
+`defaultData.js`, `EmojiLauncher.qml`, `EmojiLauncherSettings.qml`,
+`plugin.json` and `LICENSE`. Upstream has no release tags, so refresh all six
+together from one upstream commit and update the version and commit here.
+They are verbatim except that the settings page drops "Paste on Select",
+which types with `wtype`; the desktop doesn't ship `wtype`, and Shift+Enter
+already pastes through Dux. Left out: data/, scripts/, tests/, README,
+AGENTS.md, .github/ and the screenshot. Dux counts the plugin as an installed
+system plugin, so its updates come with this package, not the registry.
+
+Upstream's `scripts/generate_catalog.py` builds `catalog.js` from its data/
+lists: Terminal Root's emoji names (<https://terminalroot.com/emojis.txt>,
+credited upstream), Latin-extended letters and math symbols with their
+Unicode character names, and a Nerd Font glyph-name export. `defaultData.js`
+is a curated list from upstream's earlier plugin that the catalog merges into.
+None of these lists carries a licence notice of its own, and Terminal Root's
+list states none.
 
 ## Applications and session defaults
 
