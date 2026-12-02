@@ -1,7 +1,8 @@
 """OCR and QR capture acceptance behavior.
 
 A maximized window shows known text or a known QR code, the picker's saved
-last region is seeded, and the host confirms the pick with Enter, as a user would.
+last region is seeded, and the host confirms the pick with Enter or Ctrl+C, as a
+user would.
 """
 
 import json
@@ -18,6 +19,8 @@ APP_ID = 'verify-capture'
 STATUS = Path('/tmp/verify-capture.status')
 SENTINEL = 'verify-capture-clipboard-sentinel'
 STATE = Path('/home/tester/.cache/dms/screenshot-state.json')
+# The tester's own picker state, put back by close().
+STATE_BACKUP = Path('/tmp/verify-capture-state-backup.json')
 NOTIFY_LOG = Path('/tmp/verify-capture-notify.log')
 NOTIFY_MATCH = "interface='org.freedesktop.Notifications',member='Notify'"
 
@@ -71,6 +74,18 @@ def close():
     stop_monitor()
     pattern = f'^alacritty --class {APP_ID}|^loupe /tmp/verify-capture|arch-niri-dux-capture|^dms screenshot region'
     subprocess.run(['pkill', '-u', 'tester', '-f', pattern], check=False)
+    if STATE_BACKUP.exists():
+        saved = json.loads(STATE_BACKUP.read_text())
+        if saved is None:
+            user_command('rm', '-f', str(STATE))
+        else:
+            write_state(saved)
+        STATE_BACKUP.unlink()
+
+
+def write_state(text):
+    # As tester: the file sits in the user's own cache.
+    user_command('sh', '-c', 'mkdir -p "${0%/*}" && printf %s "$1" >"$0"', str(STATE), text)
 
 
 def picker_open():
@@ -87,9 +102,9 @@ def start(kind, region):
         # Inside the window, clear of its border and of notifications:
         # tesseract reads a stray border stroke as a letter.
         box = {'x': width // 2, 'y': height // 2, 'width': width // 4, 'height': height // 4}
-    STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps({'last_region': box}))
-    subprocess.run(['chown', '-R', 'tester:tester', str(STATE.parent)], check=True)
+    if not STATE_BACKUP.exists():
+        STATE_BACKUP.write_text(json.dumps(STATE.read_text() if STATE.exists() else None))
+    write_state(json.dumps({'last_region': box}))
     STATUS.unlink(missing_ok=True)
     capture = 'arch-niri-dux-capture "$0"; echo $? >"$1"'
     user_command('niri', 'msg', 'action', 'spawn', '--', 'sh', '-c', capture, kind, str(STATUS))
@@ -112,7 +127,7 @@ def stop_monitor():
     )
 
 
-def finished(kind, expected, summary):
+def finished(kind, expected, summary, key):
     status = int(wait_until('Capture finished', lambda: STATUS.is_file() and STATUS.read_text().strip(), timeout=60))
     wait_until(f'Notification {summary!r}', lambda: f'string "{summary}"' in NOTIFY_LOG.read_text(), timeout=10)
     stop_monitor()
@@ -122,7 +137,7 @@ def finished(kind, expected, summary):
         assert status == 0 and found, (status, clipboard)
     else:
         assert status == 1 and clipboard == SENTINEL, (status, clipboard)
-    record(f'capture-{kind}-{expected}', {'status': status, 'clipboard': clipboard, 'notification': summary})
+    record(f'capture-{kind}-{expected}-{key}', {'status': status, 'clipboard': clipboard, 'notification': summary})
 
 
 if __name__ == '__main__':
@@ -132,6 +147,6 @@ if __name__ == '__main__':
             'show': lambda: show(sys.argv[2]),
             'close': close,
             'start': lambda: start(sys.argv[2], sys.argv[3]),
-            'finished': lambda: finished(*sys.argv[2:5]),
+            'finished': lambda: finished(*sys.argv[2:6]),
         },
     )

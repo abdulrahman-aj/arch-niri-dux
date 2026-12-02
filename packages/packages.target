@@ -109,3 +109,4 @@ qt6-imageformats
 # dependency with another language before it reaches English.
 tesseract-data-eng
 zbar
+grim

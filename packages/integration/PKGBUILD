@@ -21,7 +21,7 @@ package_arch-niri-dux() {
     depends=(bash python systemd pacman niri 'dux-shell>=2.1.2' dux-greeter-bin dux-search-bin dux-calendar-bin
              dux-files-bin greetd gnome-keyring matugen adw-gtk-theme gtk3
              xdg-desktop-portal-gnome xdg-desktop-portal-gtk xdg-terminal-exec xdg-utils nftables
-             tesseract-data-eng zbar)
+             tesseract-data-eng zbar grim)
     backup=(etc/snapper/configs/root etc/mkinitcpio.conf.d/arch-niri-dux.conf
             etc/fonts/conf.d/50-arabic.conf etc/fonts/conf.d/51-cjk.conf etc/greetd/dux.toml
             etc/profile.d/dux-localbin.sh etc/profile.d/dux-editor.sh
