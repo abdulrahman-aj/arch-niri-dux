@@ -3,7 +3,9 @@
 - The ISO must install the full desktop offline.
 - New defaults apply to new installs and accounts. Don't rewrite an existing
   install's settings or state (compatibility code, migrations) unless the task
-  asks for it; package updates still reach existing installs.
+  asks for it; package updates still reach existing installs. Until a public
+  launch the users are the maintainer and friends, so favor release trust and
+  hardware support over compatibility code.
 - Before designing a desktop feature, read the Dux source matching the vendored
   Niri integration (`desktop/README.md` names the version) and check how
   Omarchy solves the same problem.
@@ -30,6 +32,11 @@ machine, including one with `AGENT_HEAVY_JOBS=deny` (heavy targets refuse
 there). `make qualify` runs the table's tier for the current branch and writes
 `out/qualify/<head>/EVIDENCE.md` to paste into the PR.
 
+On the shared build host (msi-dux), hold one of two slot locks,
+`~/.cache/arch-niri-dux-vm.lock` or `~/.cache/arch-niri-dux-vm.lock2` (`flock -n`,
+try the other if busy), for each ISO build or VM run. A kept VM counts as a
+running job: hold the slot until you power it off.
+
 Pass verification arguments through `ARGS='...'`. Evidence defaults to
 `out/verify/`; see [VERIFICATION.md](VERIFICATION.md) for fixture requirements.
 For QML/probe-only iteration, keep the fast VM instead of rerunning full
@@ -49,6 +56,18 @@ creates reusable fixtures, not checkout-owned states; remove those explicitly.
 
 Open PRs for changes. Never push to main, tag or publish. Never touch physical
 disks, boot configuration or firmware.
+
+Merge a PR only when its pasted `make qualify` evidence matches its head, CI is
+green, review findings are resolved, and you have checked it for YAGNI and
+defects. Read its diffstat first and question any file outside its scope, above
+all large deletions. Never merge a draft PR or one whose description says it
+waits for the maintainer.
+
+Root-cause a flaky test the day it shows up, even mid-task. A rerun may unblock
+a PR; it never closes the flake.
+
+When you remove something, remove every mention of it from the docs, with no
+transition notes.
 
 Read [.agents/skills/migrations/SKILL.md](.agents/skills/migrations/SKILL.md)
 before changing migration code or adding a migration.
