@@ -20,10 +20,15 @@ STATUS = Path('/tmp/verify-capture.status')
 SENTINEL = 'verify-capture-clipboard-sentinel'
 STATE = Path('/home/tester/.cache/dms/screenshot-state.json')
 # The tester's own picker state is saved once, in their private runtime
-# directory, and put back by close(). Only tester touches either file.
-SAVE_STATE = 'cd "$XDG_RUNTIME_DIR" && [ -e verify-capture-saved ] || { cp "$0" verify-capture-state 2>/dev/null; touch verify-capture-saved; }'
+# directory, and put back by close(). Only tester touches either file. A
+# failed save stops the probe before the seed overwrites the state, and the
+# saved marker goes only after a restore succeeds.
+SAVE_STATE = (
+    'set -e; cd "$XDG_RUNTIME_DIR"; [ -e verify-capture-saved ] && exit 0; rm -f verify-capture-state; '
+    'if [ -e "$0" ]; then cp "$0" verify-capture-state; fi; touch verify-capture-saved'
+)
 RESTORE_STATE = (
-    'cd "$XDG_RUNTIME_DIR" && [ -e verify-capture-saved ] || exit 0; '
+    'set -e; cd "$XDG_RUNTIME_DIR"; [ -e verify-capture-saved ] || exit 0; '
     'if [ -e verify-capture-state ]; then mv verify-capture-state "$0"; else rm -f "$0"; fi; rm verify-capture-saved'
 )
 NOTIFY_LOG = Path('/tmp/verify-capture-notify.log')
@@ -101,7 +106,6 @@ def start(kind, region):
         # Inside the window, clear of its border and of notifications:
         # tesseract reads a stray border stroke as a letter.
         box = {'x': width // 2, 'y': height // 2, 'width': width // 4, 'height': height // 4}
-    # Without a state file cp fails quietly, and restoring removes the seed.
     user_command('sh', '-c', SAVE_STATE, str(STATE))
     write_state(json.dumps({'last_region': box}))
     STATUS.unlink(missing_ok=True)
