@@ -7,7 +7,11 @@ import pwd
 import re
 import shlex
 import shutil
+import socket
+import stat
 import subprocess
+import tempfile
+import tomllib
 from . import dispatch
 from .guest import record, wait_until, run, user_command, ipc, windows, screenshot
 from tools.verification.images import png_dimensions, png_ready
@@ -513,9 +517,71 @@ def wallpaper():
     )
 
 
+def alacritty_background(user, home):
+    """Return the background colour a real Alacritty resolves for user.
+
+    A fresh account has no session, so it borrows the tester's compositor
+    through an already connected socket instead of access to its runtime.
+    """
+    runtime = Path(f'/run/user/{pwd.getpwnam("tester").pw_uid}')
+    wayland = next(path for path in runtime.glob('wayland-*') if stat.S_ISSOCK(path.stat().st_mode))
+    resolved = home / 'alacritty-resolved.json'
+    resolved.unlink(missing_ok=True)
+    with (
+        socket.socket(socket.AF_UNIX) as display,
+        tempfile.TemporaryDirectory(prefix='alacritty-ipc-') as ipc,
+    ):
+        display.connect(str(wayland))
+        shutil.chown(ipc, user)
+        run(
+            'runuser',
+            '-u',
+            user,
+            '--',
+            'env',
+            '-i',
+            'PATH=/usr/bin',
+            f'HOME={home}',
+            f'XDG_RUNTIME_DIR={ipc}',
+            f'WAYLAND_SOCKET={display.fileno()}',
+            # Alacritty closes when the command exits; get-config asks the
+            # running window for the configuration it actually loaded.
+            'alacritty',
+            '-e',
+            'sh',
+            '-c',
+            'alacritty msg get-config > "$HOME/alacritty-resolved.json"',
+            pass_fds=(display.fileno(),),
+            timeout=60,
+        )
+    return json.loads(resolved.read_text())['colors']['primary']['background'].lower()
+
+
+def terminal_follows_dux_theme(user, home):
+    # Before Dux's first theme run the imported file is missing; Alacritty
+    # must still open, with its own colours.
+    theme = home / '.config/alacritty/dank-theme.toml'
+    assert not theme.exists(), theme
+    untheme = alacritty_background(user, home)
+    # Stand in for that first run with the theme Dux generated for the tester.
+    theme.parent.mkdir(exist_ok=True)
+    shutil.chown(theme.parent, user, user)
+    shutil.copyfile('/home/tester/.config/alacritty/dank-theme.toml', theme)
+    shutil.chown(theme, user, user)
+    expected = tomllib.loads(theme.read_text())['colors']['primary']['background'].lower()
+    assert untheme != expected, f'Dux theme background {expected} is indistinguishable from Alacritty default.'
+    themed = alacritty_background(user, home)
+    assert themed == expected, f'Fresh Alacritty background {themed}, Dux theme {expected}.'
+    return {'before_dux_theme': untheme, 'dux_theme': expected, 'resolved': themed}
+
+
 def account_seeded():
     user = 'dux-seed-check'
-    run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
+    # A timed-out Alacritty outlives runuser and would block userdel, so a
+    # rerun on a kept VM would fail on useradd instead of the real cause.
+    name = shlex.quote(user)
+    remove = f'pkill -KILL -u {name} 2>/dev/null; pidwait -u {name} 2>/dev/null; userdel -r {name} 2>/dev/null || true'
+    run('sh', '-c', remove)
     run('useradd', '-m', '-s', '/bin/bash', user)
     try:
         home = Path(f'/home/{user}')
@@ -526,9 +592,10 @@ def account_seeded():
             assert (home / '.config/dms/config.d' / name).is_file(), name
         plugin = json.loads((home / '.config/dms/plugin_settings.json').read_text())
         assert plugin.get('archNiriDuxRelease', {}).get('enabled') is True, plugin
-        record('account-seeded', {'user': user, 'fresh_account_initialized': True})
+        terminal = terminal_follows_dux_theme(user, home)
+        record('account-seeded', {'user': user, 'fresh_account_initialized': True, 'terminal': terminal})
     finally:
-        run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
+        run('sh', '-c', remove)
 
 
 def session_path():
