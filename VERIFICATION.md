@@ -42,6 +42,7 @@ partial controls below prove only the named part of a journey.
 | First boot to desktop | [boot stage](tools/verification/boot.py) `verify_boot`, [desktop stage](tools/verification/desktop.py), [login](tools/verification/login.py) | `make verify`; probe/installer tiers | Partial, graphical unlock retries a wrong passphrase |
 | Apps open | [desktop stage](tools/verification/desktop.py), [apps stage](tools/verification/apps.py), [apps probe](tools/verification/probes/apps.py), [browser stage](tools/verification/browser.py), [PDF stage](tools/verification/pdf.py), [camera stage](tools/verification/camera.py) | `make verify`; probe/installer tiers | Partial, [apps probe tests](tests/test_apps_probes.py) reject silent/wrong-tone audio and invalid thumbnails; `make test` |
 | Upgrade keeps personal config | [recovery probe](tools/verification/probes/recovery.py) `snapshots` calls [upgrade probe](tools/verification/probes/upgrade.py) `verify_upgrade`; checks three personal config files | `make verify`, recovery stage; probe/installer tiers | Yes, [preservation tests](tests/test_preservation.py) overwrite each checked config; `make test` |
+| Firmware check | [policy stage](tools/verification/stages.py) runs [firmware probe](tools/verification/probes/firmware.py) `check`; [flow tests](tests/test_update_firmware.py) | `make verify`; probe/installer tiers; flow tests in `make test` | Partial. The flow tests catch fwupdmgr reached without a terminal (shown failing against the unguarded script). The probe was shown failing on a kept VM when a `fwupdx64.efi` copy or a `BootNext` write was injected (manual). The VM has no ESRT, so fwupd's own capsule path is untested |
 | Dux updater | [updater stage](tools/verification/dux_update.py), [updater probe](tools/verification/probes/dux_update.py) | `make verify ARGS=--slow`; ordinary qualification skips it | No deliberate broken-updater control |
 | Suspend/hibernate resume | [suspend stage](tools/verification/suspend.py), [suspend probe](tools/verification/probes/suspend.py); [hibernate scenario](tools/verification/scenarios/hibernate.py) | Suspend: `make verify`; hibernate: separate `make verify-hibernate` on accepted workspace | No deliberate failed-resume control; password unlock after S3 and device-specific resume remain gaps |
 | Recovery/fallback boot | [recovery stage](tools/verification/recovery.py), [recovery probe](tools/verification/probes/recovery.py); [boot stage](tools/verification/boot.py) `verify_fallback` | `make verify`; probe/installer tiers | Yes, recovery masks normal-root greetd before snapshot boot; fallback disables Plymouth |
@@ -103,7 +104,7 @@ serial/QMP sockets under `<evidence>/.sockets` and prints attach commands;
 the failed disk is still unlinked, so it can never become a fixture (QEMU
 holds the open file; the space frees at poweroff). Attach with
 `python3 -m tools.vm.console --directory <evidence> sh '<command>'`, rerun one
-reboot-free stage (`... stage <apps|browser|camera|desktop|dux_update|pdf>`),
+reboot-free stage (`... stage <apps|browser|camera|capture|desktop|dux_update|packages|pdf>`),
 then `... poweroff`. Suspend and recovery reboot the guest, so they are
 rejected. On success `--keep` changes nothing.
 
@@ -174,7 +175,7 @@ Drive the kept VM with `python3 -m tools.vm.console` (one driver at a time):
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug sh '<command>'
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug shot <name.png>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug click <x_frac> <y_frac>
-./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug key <qcode>
+./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug key <qcode> [<qcode>...]  # several keys press as one chord
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug probe <module> <function>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug stage <apps|pdf|browser>
 ./scripts/in-dev-shell python3 -m tools.vm.console --directory out/debug poweroff

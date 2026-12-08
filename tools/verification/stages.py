@@ -1,13 +1,27 @@
 """Ordered acceptance stages and continuation policy."""
 
 import time
-from tools.verification import apps, boot, browser, camera, desktop, dux_update, pdf, recovery, suspend
+from tools.verification import (
+    apps,
+    boot,
+    browser,
+    camera,
+    capture,
+    desktop,
+    dux_update,
+    packages,
+    pdf,
+    recovery,
+    suspend,
+)
 from tools.verification.payload import probe
 
 
 def _policy(vm, passed):
     probe(vm, 'policy', 'check', timeout=180)
     passed('Package presets, systemd policy and PAM-unlocked keyring')
+    probe(vm, 'firmware', 'check', timeout=300)
+    passed('Firmware flow stops cleanly offline; it and the device scan leave /boot and EFI variables alone')
 
 
 def _network(vm, passed):
@@ -58,6 +72,8 @@ def full_stages(args):
         ('network', _network),
         ('desktop', desktop.verify),
         ('apps', apps.verify),
+        ('packages', packages.verify),
+        ('capture', capture.verify),
         ('pdf', pdf.verify),
         ('camera', camera.verify),
         ('browser', browser.verify),

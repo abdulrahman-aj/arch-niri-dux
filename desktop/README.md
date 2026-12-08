@@ -27,8 +27,70 @@ package defaults, optional relative `dms/*.kdl` includes, package-owned
 `tail.kdl`, then `overrides.kdl` last. Put personal settings in
 `~/.config/niri/overrides.kdl`; skel seeds it with comments only.
 `dms/binds.kdl` starts empty; later bindings replace earlier ones, so disable
-a shortcut with `spawn "true"`. Seeded layout and input files stay local, so
-Dux Settings keeps controlling them.
+a shortcut with `spawn "true"`. Package defaults add our own binds from
+`extra-binds.kdl` after the vendored Dux set, so user files still win. Seeded
+layout and input files stay local, so Dux Settings keeps controlling them.
+
+Notification keys follow Omarchy's Super+Comma family around Dux's Mod+Comma
+(Settings): Mod+Alt+Comma dismisses the newest popup, Mod+Ctrl+Comma runs the
+newest notification's default action, and Mod+Shift+Comma dismisses all.
+
+Mod+Alt+Space opens `arch-niri-dux-menu`, a keyboard menu after Omarchy's that
+Dux's launcher draws with `dms dmenu`. Its rows open existing Dux panels and
+settings pages; Escape steps back a level, and a second press closes it.
+The rows live in one table in that script. The `archNiriDuxMenu` launcher
+plugin lists the table's runnable rows (`arch-niri-dux-menu --list`, with live
+toggle state), so typing a row's name in the launcher (Mod+Space) finds it, or
+`>` lists them all, and a new menu row is searchable with no second edit.
+New accounts rank these rows after matching apps but above Dux's Settings
+and clipboard results (`config.d/00-arch-niri-dux-menu-search.json`).
+Existing accounts can enable "Desktop Menu" in Settings › Plugins; their
+Settings results stay first.
+
+Mod+Ctrl+E (or Capture › Pick an emoji) opens the launcher on the emoji
+plugin (`:e`). Enter copies the pick; Shift+Enter pastes it into the focused
+window. New accounts enable the plugin and keep emoji out of ordinary launcher
+searches; existing accounts enable "Emoji & Unicode Launcher" in Settings ›
+Plugins. `dms-plugins/emojiLauncher` is devnullvoid/dms-emoji-launcher 1.7.4
+(commit `cd7bbba`, MIT) from Dux's plugin registry, vendored so the ISO ships
+it offline: its runtime files verbatim, without the upstream data/, scripts/,
+tests/, README, AGENTS.md, .github/ and screenshot. Dux counts it as an
+installed system plugin, so its updates come with this package, not the
+registry.
+
+Shift+Print, or Capture in the menu, starts `arch-niri-dux-screenrecord`
+(screen, region or screen with audio); Shift+Print or the menu's first row
+stops it and saves an MP4 to Videos. It uses gpu-screen-recorder, as Omarchy
+does: KMS capture needs no portal dialog, and encoding falls back to the CPU
+without a hardware encoder. Dux's region picker supplies the region.
+Omitted from Omarchy's recorder: webcam overlay, wf-recorder fallback,
+post-processing, and its 4K resolution cap (very large outputs may encode as
+HEVC). A region must sit on one output.
+
+Mod+Shift+B and Mod+E go to the default browser and file manager (the
+`xdg-mime` handlers for https and folders). `arch-niri-dux-launch-or-focus`
+focuses the app's most recent window on any workspace, or launches the app
+when it has none.
+
+Install › Package and Remove › Package open `arch-niri-dux-pkg` in a floating
+Alacritty (the window rule in `session.kdl` matches its class; Alacritty's
+desktop entry gives `xdg-terminal-exec` no way to set one). It is an fzf
+picker with package details, as Omarchy's, over `pacman -Sl` or the
+explicitly installed packages. Install refreshes the lists when a fresh
+install has none and runs `pacman -Syu --needed`, so it never partially
+upgrades. Remove never lists `arch-niri-dux`, which sets up login; its preview
+shows what `pacman -Rs` would remove or that pacman refuses because the
+baseline needs the package. Both leave the final yes or no to pacman's own
+prompt. Omitted from Omarchy's: the curated catalog and AUR pickers (we ship
+no AUR helper).
+
+Capture › Text from region and Scan QR code run `arch-niri-dux-capture`, after
+Omarchy's: Dux's region picker supplies the image, tesseract (English) or
+zbarimg (QR only) reads it, and the result goes to the clipboard with a
+notification. OCR text shows truncated in the notification; a QR value does
+not, and is copied as sensitive so Dux's clipboard history skips it, since
+QR codes often carry 2FA secrets. Omitted from Omarchy's: the
+`OMARCHY_OCR_LANGS` language override.
 
 ## Applications and session defaults
 
@@ -40,6 +102,21 @@ Pick the terminal in Dux Settings or `~/.config/xdg-terminals.list`
 (Alacritty is factory default). `~/.local/bin` is on PATH for login shells,
 user services and Niri spawns. New users start on Dux's upstream bloom preset;
 existing `session.json` files are never overwritten.
+
+New accounts also get eight themes (Catppuccin, Tokyo Night, Gruvbox Material,
+Everforest, Kanagawa, Nord, Rosé Pine, Flexoki) already installed: Dux 2.1.2
+reads installed themes only from `~/.config/dms/themes/`, so skel seeds
+them there and they work offline. Pick one in Dux Settings › Theme & Colors
+under Browse. Each has a public-domain wallpaper of the same name in
+`/usr/share/backgrounds/arch-niri-dux/`. Picking a theme in Dux leaves the
+wallpaper unchanged; Style › Wallpaper opens on that folder for new accounts,
+because skel seeds Dux's last wallpaper folder in `~/.cache/dms/cache.json`
+(Dux 2.1.2 has no system default for it).
+Existing accounts can copy the themes from `/etc/skel/.config/dms/themes/`.
+Sources and licences are in `/usr/share/backgrounds/arch-niri-dux/CREDITS.md`.
+The theme files are our own mappings of the upstream palettes, not Dux
+registry files, and their ids are prefixed so registry updates never touch
+them.
 
 ## Dux defaults and updates
 
@@ -56,6 +133,15 @@ makes Dux recheck, so the button clears within seconds of the update.
 Clicking opens Dux's updater; Update All runs `pacman -Syu`. Move or remove it
 in Dux Settings, Bar. The seeded bar copies Dux 2.1 defaults; re-sync it when
 a Dux update changes its default bar.
+
+Update › Firmware opens a terminal running `arch-niri-dux-update-firmware`:
+it refreshes fwupd's LVFS metadata, then `fwupdmgr update` lists each update
+and asks before installing it or rebooting. Nothing reaches the ESP or EFI
+variables before that answer. Without a terminal fwupdmgr skips its questions,
+so the script refuses to run without one. fwupd finds the ESP at `/boot` through udisks2;
+on an alongside install next to another Linux's GRUB, shim or systemd-boot
+ESP, fwupd prefers that ESP, and Capsule-on-Disk firmware then never sees the
+staged update (fwupd reports it failed after the reboot).
 
 ## Firewall and mDNS
 

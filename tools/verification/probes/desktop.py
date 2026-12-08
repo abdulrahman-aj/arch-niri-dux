@@ -7,7 +7,9 @@ import pwd
 import re
 import shlex
 import shutil
+import socket
 import subprocess
+import time
 from . import dispatch
 from .guest import record, wait_until, run, user_command, ipc, windows, screenshot
 from tools.verification.images import png_dimensions, png_ready
@@ -123,6 +125,114 @@ def niri_overrides():
     )
 
 
+def desktop_menu():
+    sheet = json.loads(user_command('dms', 'keybinds', 'show', 'niri', capture=True).stdout)
+    binds = {bind['key']: bind for group in sheet['binds'].values() for bind in group}
+    assert binds['Mod+Alt+Space']['action'] == 'spawn arch-niri-dux-menu', binds.get('Mod+Alt+Space')
+
+    def menu_processes():
+        pattern = '^(/bin/bash /usr/bin/arch-niri-dux-menu|dms dmenu)'
+        listed = subprocess.run(
+            ['pgrep', '-u', 'tester', '-a', '-f', pattern], stdout=subprocess.PIPE, text=True, check=False
+        )
+        return listed.stdout.splitlines()
+
+    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
+    wait_until('Desktop menu waiting in dms dmenu', lambda: any('dms dmenu' in line for line in menu_processes()))
+    # A second press closes the menu; a new dmenu session would otherwise strand
+    # the first instance and its client.
+    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-menu')
+    wait_until('Second press closed the desktop menu', lambda: not menu_processes(), timeout=15)
+    record('desktop-menu', {'bind': 'Mod+Alt+Space', 'opens': True, 'second_press_closes': True})
+
+
+def screen_recording():
+    videos = Path('/home/tester/Videos')
+    before = set(videos.glob('*.mp4')) if videos.is_dir() else set()
+    user_command('niri', 'msg', 'action', 'spawn', '--', 'arch-niri-dux-screenrecord', 'screen')
+    wait_until('Screen recording running', lambda: user_command('arch-niri-dux-screenrecord', 'status').returncode == 0)
+    time.sleep(3)
+    user_command('arch-niri-dux-screenrecord', 'stop')
+    new = set(videos.glob('*.mp4')) - before
+    assert len(new) == 1, f'Expected one new recording in {videos}, found {sorted(new)}.'
+    (recording,) = new
+    probe = json.loads(
+        run(
+            'ffprobe',
+            '-v',
+            'error',
+            '-show_entries',
+            'format=duration:stream=codec_name',
+            '-of',
+            'json',
+            str(recording),
+            stdout=subprocess.PIPE,
+        ).stdout
+    )
+    codecs = [stream['codec_name'] for stream in probe['streams']]
+    assert codecs == ['h264'], probe
+    assert float(probe['format']['duration']) > 1, probe
+    record('screen-recording', {'file': recording.name, 'codecs': codecs, 'duration': probe['format']['duration']})
+
+
+def do_not_disturb():
+    return user_command('dms', 'ipc', 'call', 'notifications', 'getDoNotDisturb', capture=True).stdout.strip() == 'true'
+
+
+def menu_search_start():
+    record('menu-search', {'do_not_disturb_before': do_not_disturb()})
+
+
+def menu_search_ran():
+    before = json.loads(Path('/run/verify/menu-search.json').read_text())['do_not_disturb_before']
+    wait_until('Launcher result toggled Do not disturb', lambda: do_not_disturb() != before, timeout=15)
+    # Leave the desktop as the stage found it.
+    user_command('dms', 'ipc', 'call', 'notifications', 'toggleDoNotDisturb')
+    wait_until('Do not disturb restored', lambda: do_not_disturb() == before, timeout=15)
+    record('menu-search', {'do_not_disturb_before': before, 'toggled_from_launcher': True})
+
+
+def clipboard():
+    return user_command('wl-paste', '--no-newline', '--type', 'text/plain', capture=True).stdout
+
+
+def emoji_start():
+    user_command('wl-copy', 'before-emoji-pick')
+    wait_until('Clipboard holds the sentinel', lambda: clipboard() == 'before-emoji-pick', timeout=15)
+
+
+def emoji_copied():
+    wait_until('Emoji pick reached the clipboard', lambda: clipboard() == '\N{GRINNING FACE}', timeout=15)
+    record('emoji-picker', {'chord': 'Mod+Ctrl+E', 'query': 'grinning face', 'clipboard': clipboard()})
+
+
+def launch_or_focus():
+    # Probes cannot press keys, so run what each chord is bound to in the
+    # session's keybind sheet; a user rebind or a broken bind fails here.
+    sheet = json.loads(user_command('dms', 'keybinds', 'show', 'niri', capture=True).stdout)
+    binds = {bind['key']: bind['action'] for group in sheet['binds'].values() for bind in group}
+    opened = {}
+    for key in ('Mod+Shift+B', 'Mod+E'):
+        verb, *command = binds[key].split()
+        assert verb == 'spawn', (key, binds[key])
+        before = {window['id'] for window in windows()}
+
+        def new_windows():
+            return [(window['id'], window['is_focused']) for window in windows() if window['id'] not in before]
+
+        user_command('niri', 'msg', 'action', 'spawn', '--', *command)
+        window_id = wait_until(f'{key} launched its app', lambda: next((new for new, _ in new_windows()), None))
+        user_command('niri', 'msg', 'action', 'focus-workspace-down')
+        wait_until(f'Left the window {key} launched', lambda: new_windows() == [(window_id, False)], timeout=10)
+        user_command('niri', 'msg', 'action', 'spawn', '--', *command)
+        # A second launch would add a window and take focus, so this never holds.
+        wait_until(f'{key} focused its open window', lambda: new_windows() == [(window_id, True)], timeout=15)
+        opened[key] = next(window['app_id'] for window in windows() if window['id'] == window_id)
+        user_command('niri', 'msg', 'action', 'close-window', '--id', str(window_id))
+        wait_until(f'Closed the window {key} launched', lambda: not new_windows(), timeout=15)
+    record('launch-or-focus', {'app_ids': opened, 'launches_once': True, 'focuses_across_workspaces': True})
+
+
 def desktop():
     versions = run('pacman', '-Q', 'arch-niri-dux', 'arch-niri-dux-baseline', stdout=subprocess.PIPE).stdout
     owned = [
@@ -177,7 +287,13 @@ def desktop():
         },
     )
     fonts()
+    # Before any window opens: later stages click fixed screen spots that
+    # depend on how earlier windows settled.
+    notification_keys()
     niri_overrides()
+    desktop_menu()
+    screen_recording()
+    launch_or_focus()
     user_command('niri', 'validate')
     user_command('gh', '--version')
     user_command('git', '--version')
@@ -331,6 +447,62 @@ def dux_components():
             'search_http_listener_absent': True,
         },
     )
+
+
+def notification_keys():
+    # Probes cannot press keys, so run what each chord is bound to in the
+    # session's keybind sheet; a user rebind or a broken bind fails here.
+    sheet = json.loads(user_command('dms', 'keybinds', 'show', 'niri', capture=True).stdout)
+    binds = {bind['key']: bind['action'] for group in sheet['binds'].values() for bind in group}
+
+    def press(key):
+        verb, *command = binds[key].split()
+        assert verb == 'spawn', (key, binds[key])
+        user_command('niri', 'msg', 'action', 'spawn', '--', *command)
+
+    def popups():
+        layers = json.loads(user_command('niri', 'msg', '--json', 'layers', capture=True).stdout)
+        return sum(layer['namespace'] == 'dms:notification-popup' for layer in layers)
+
+    def notify(name):
+        # Dux keeps critical popups until they close. notify-send --wait prints
+        # the invoked action; the subshell marks when the notification closed.
+        # Its output goes only to the file, so a notification left open never
+        # holds the probe's stdout. Dux drops a copy of a notification seen in
+        # the last 5 s, so each body is unique.
+        path = Path('/tmp', name)
+        path.unlink(missing_ok=True)
+        command = '(notify-send --wait --urgency=critical --action=default=Open "$1" "$2"; echo closed) >"$3" 2>&1 &'
+        user_command('sh', '-c', command, 'sh', name, os.urandom(8).hex(), str(path))
+        return path
+
+    def outcome(path):
+        return path.read_text().split() if path.is_file() else []
+
+    user_command('dms', 'ipc', 'call', 'notifications', 'clearAll')
+    wait_until('No notification popups', lambda: popups() == 0, timeout=15)
+    dismissed = notify('notification-dismiss')
+    # Dismiss acts on popups on screen, so wait for one before pressing.
+    wait_until('Notification popup', lambda: popups() == 1, timeout=15)
+    press('Mod+Alt+Comma')
+    wait_until('Mod+Alt+Comma dismissed the notification', lambda: outcome(dismissed) == ['closed'], timeout=15)
+    # A closed popup stays on screen while it animates out; let it go so the
+    # next count only sees new popups.
+    wait_until('No notification popups', lambda: popups() == 0, timeout=15)
+    invoked = notify('notification-invoke')
+    wait_until('Notification popup', lambda: popups() == 1, timeout=15)
+    press('Mod+Ctrl+Comma')
+    wait_until('Mod+Ctrl+Comma ran the default action', lambda: outcome(invoked) == ['default', 'closed'], timeout=15)
+    wait_until('No notification popups', lambda: popups() == 0, timeout=15)
+    cleared = [notify('notification-clear-1'), notify('notification-clear-2')]
+    wait_until('Two notification popups', lambda: popups() == 2, timeout=15)
+    press('Mod+Shift+Comma')
+    wait_until(
+        'Mod+Shift+Comma dismissed every notification',
+        lambda: all(outcome(path) == ['closed'] for path in cleared),
+        timeout=15,
+    )
+    record('notification-keys', {'dismiss': True, 'invoke_default_action': True, 'dismiss_all': True})
 
 
 def file_manager_activation():
@@ -531,6 +703,113 @@ def account_seeded():
         run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
 
 
+BUNDLED_THEMES = {
+    'Catppuccin',
+    'Tokyo Night',
+    'Gruvbox Material',
+    'Everforest',
+    'Kanagawa',
+    'Nord',
+    'Rosé Pine',
+    'Flexoki',
+}
+
+
+def installed_dux_themes(user):
+    """Names Dux's own server lists as installed for an account, with no network."""
+    home = Path(f'/home/{user}')
+    # Private runtime and temp dirs: the server puts its socket in the first and
+    # its registry clone in the second, which the tester may already own in /tmp.
+    runtime, tmp = home / '.probe-runtime', home / '.probe-tmp'
+    for directory in (runtime, tmp):
+        directory.mkdir(mode=0o700)
+        shutil.chown(directory, user, user)
+    # A fresh network namespace has only a down loopback, so a registry fetch
+    # cannot succeed. setpriv, unlike runuser, opens no PAM session, so no user
+    # manager outlives the server and blocks userdel.
+    server = subprocess.Popen(
+        [
+            'unshare',
+            '--net',
+            '--',
+            'setpriv',
+            f'--reuid={user}',
+            f'--regid={user}',
+            '--init-groups',
+            'env',
+            '-i',
+            f'HOME={home}',
+            f'USER={user}',
+            f'XDG_RUNTIME_DIR={runtime}',
+            f'TMPDIR={tmp}',
+            # No session bus: otherwise the server autolaunches one, which then
+            # starts portals under this throwaway account.
+            'DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent',
+            'PATH=/usr/bin',
+            'dms',
+            'debug-srv',
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        sockets = wait_until(
+            'Dux server socket for the new account', lambda: sorted(runtime.rglob('*.sock')), timeout=30
+        )
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(60)
+            client.connect(str(sockets[0]))
+            client.sendall(json.dumps({'id': 1, 'method': 'themes.listInstalled'}).encode() + b'\n')
+            stream = client.makefile('r', encoding='utf-8')
+            for line in stream:
+                reply = json.loads(line)
+                if reply.get('id') == 1:
+                    break
+            else:
+                raise AssertionError('Dux server closed without answering themes.listInstalled')
+        assert 'error' not in reply, reply
+        return sorted(theme['name'] for theme in reply['result'] or [])
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
+        subprocess.run(['pkill', '-KILL', '-u', user], check=False)
+        wait_until(
+            f'No processes left for {user}',
+            lambda: subprocess.run(['pgrep', '-u', user], stdout=subprocess.DEVNULL, check=False).returncode == 1,
+        )
+
+
+def bundled_themes():
+    # Negative control: an account made from an empty skel must list none of
+    # them, so our skel is what puts them there.
+    empty = Path('/tmp/dux-empty-skel')
+    empty.mkdir(exist_ok=True)
+    accounts = {'dux-theme-check': [], 'dux-theme-control': ['-k', str(empty)]}
+    # accounts-daemon logs an export clash (failing the journal gate) when a
+    # uid freed moments ago is reused. So both accounts exist at once, and as
+    # system accounts (-r, still seeded from skel by -m) they stay clear of the
+    # uid account-seeded just freed.
+    for user, skel in accounts.items():
+        run('sh', '-c', f'userdel -r {shlex.quote(user)} 2>/dev/null || true')
+        run('useradd', '-r', '-m', *skel, '-s', '/bin/bash', user)
+    try:
+        listed = installed_dux_themes('dux-theme-check')
+        control = installed_dux_themes('dux-theme-control')
+    finally:
+        for user in accounts:
+            run('userdel', '-r', user)
+        empty.rmdir()
+    assert set(listed) >= BUNDLED_THEMES, f'Dux lists {listed}, missing {sorted(BUNDLED_THEMES - set(listed))}'
+    assert not BUNDLED_THEMES & set(control), f'Control account unexpectedly lists {control}'
+    wallpapers = sorted(p.name for p in Path('/usr/share/backgrounds/arch-niri-dux').glob('*.jpg'))
+    assert len(wallpapers) == len(BUNDLED_THEMES), wallpapers
+    record('bundled-themes', {'offline_listed': listed, 'control_listed': control, 'wallpapers': wallpapers})
+
+
 def session_path():
     # Exercise compositor command lookup with a disposable local executable.
     account = pwd.getpwnam('tester')
@@ -579,13 +858,22 @@ if __name__ == '__main__':
         {
             'desktop': desktop,
             'niri-overrides': niri_overrides,
+            'desktop-menu': desktop_menu,
+            'screen-recording': screen_recording,
+            'menu-search-start': menu_search_start,
+            'menu-search-ran': menu_search_ran,
+            'emoji-start': emoji_start,
+            'emoji-copied': emoji_copied,
+            'launch-or-focus': launch_or_focus,
             'greeter': greeter,
             'fonts': fonts,
             'dux-components': dux_components,
+            'notification-keys': notification_keys,
             'file-manager-activation': file_manager_activation,
             'themes': themes,
             'wallpaper': wallpaper,
             'account-seeded': account_seeded,
+            'bundled-themes': bundled_themes,
             'session-path': session_path,
             'onboarding-screen': lambda: screenshot('02-onboarding.png'),
             'failure-screenshot': lambda: screenshot('failure.png'),
