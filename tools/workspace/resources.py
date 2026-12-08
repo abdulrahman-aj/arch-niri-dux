@@ -11,7 +11,7 @@ from tools.workspace.state import ROOT, MARKER, build_state, cache_root, downloa
 # Agents' builds and VMs keep this margin because several streams share the
 # build machine; one build alone needs far less (BUILD_SPACE, ISO_SPACE).
 MIN_FREE = 30 * 1024**3
-# Measured on a development build from an empty state (msi-dux, 2026-11-13):
+# Measured on a development build from an empty state (2026-11-13):
 # the state peaked at 7.3 GiB (the builder disk keeps it for the next build),
 # the shared downloads cache holds 3.3 GiB, and the ISO is 2.7-2.9 GiB.
 BUILD_SPACE = 8 * 1024**3

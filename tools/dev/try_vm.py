@@ -385,7 +385,7 @@ def check_new_vm_space(base=None):
 # boots, so its stage ends when the host prints 'Starting the builder VM'
 # into out/try-build.log, and its bar follows the .part file's bytes over the
 # known ISO size (falling back to elapsed time when the size is unknown). The
-# seconds are typical durations measured on msi-dux (16 cores), used only to
+# seconds are typical durations measured on a 16-core build machine, used only to
 # weight the progress bar; elapsed times on screen are real. The bootstrap
 # 80 s was a fresh-cache download on 2026-11-13 (1.64 GB at ~20 MB/s).
 # archlinux-2026.10.01-x86_64.iso Content-Length; update with bootstrap_version in tools/build/host.sh.

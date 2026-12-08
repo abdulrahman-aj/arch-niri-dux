@@ -32,7 +32,7 @@ machine, including one with `AGENT_HEAVY_JOBS=deny` (heavy targets refuse
 there). `make qualify` runs the table's tier for the current branch and writes
 `out/qualify/<head>/EVIDENCE.md` to paste into the PR.
 
-On the shared build host (msi-dux), hold one of two slot locks,
+On a build machine that other agents share, hold one of two slot locks,
 `~/.cache/arch-niri-dux-vm.lock` or `~/.cache/arch-niri-dux-vm.lock2` (`flock -n`,
 try the other if busy), for each ISO build or VM run. A kept VM counts as a
 running job: hold the slot until you power it off.
