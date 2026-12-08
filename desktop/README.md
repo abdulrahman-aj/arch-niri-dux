@@ -127,8 +127,12 @@ sudo pacman -Syu nvidia-580xx-dkms nvidia-580xx-utils lib32-nvidia-580xx-utils l
 
 ## Locking
 
-The [Dux defaults](#dux-defaults-and-updates) seeder writes lock choices into
+The [Dux defaults](#dux-defaults-and-updates) seed puts lock choices in
 `~/.config/dms/config.d/00-arch-niri-dux-lock.json`: lock before suspend and
 on idle after 600 seconds on AC or battery, and outputs power off 60 seconds
-after locking on AC or battery. Existing sessions pick them up on
-the next DMS start.
+after locking on AC or battery. On battery the system also suspends 1800
+seconds after the idle lock (Dux restarts its idle timers when the screen
+locks, so about 40 idle minutes in all), so a forgotten laptop doesn't run
+flat; upstream Dux never suspends on idle. On AC there is no idle suspend. Dux's Stay
+awake toggle and apps that inhibit idle (video players) hold off the suspend.
+New accounts get these from `/etc/skel`; existing accounts keep their settings.
