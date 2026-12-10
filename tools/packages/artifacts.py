@@ -65,8 +65,8 @@ def validate_manifest(root, directory):
     manifest = json.loads((directory / 'integration.manifest.json').read_text())
     version = build.version(root)
     entries = manifest['packages']
-    if len(entries) != 2 or {entry['name'] for entry in entries} != build.NAMES:
-        raise ValueError('Release must contain exactly integration and baseline packages.')
+    if len(entries) != len(build.NAMES) or {entry['name'] for entry in entries} != build.NAMES:
+        raise ValueError('Release must contain exactly our integration packages.')
     for entry in entries:
         if entry['filename'] != f'{entry["name"]}-{version}-any.pkg.tar.zst':
             raise ValueError('Unexpected release package filename or version.')

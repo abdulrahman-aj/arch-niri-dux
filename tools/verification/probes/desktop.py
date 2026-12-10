@@ -136,10 +136,11 @@ def desktop():
         '/etc/pacman.d/arch-niri-dux.conf',
         '/usr/lib/systemd/system/greetd.service.d/50-arch-niri-dux.conf',
     ]
+    ours = ('arch-niri-dux', 'arch-niri-dux-common')
     for path in owned:
-        assert run('pacman', '-Qqo', path, stdout=subprocess.PIPE).stdout.strip() == 'arch-niri-dux', path
+        assert run('pacman', '-Qqo', path, stdout=subprocess.PIPE).stdout.strip() in ours, path
     assert run('pacman', '-Qqo', '/etc/greetd/config.toml', stdout=subprocess.PIPE).stdout.strip() == 'greetd'
-    files = run('pacman', '-Qlq', 'arch-niri-dux', stdout=subprocess.PIPE).stdout.splitlines()
+    files = run('pacman', '-Qlq', *ours, stdout=subprocess.PIPE).stdout.splitlines()
     assert not any(path.startswith('/home/') for path in files), 'Package owns personal settings.'
     public = run(
         'gpg',

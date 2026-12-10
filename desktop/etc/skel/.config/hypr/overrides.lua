@@ -1,0 +1,2 @@
+-- Personal Hyprland settings go here; this file loads last, after Dux settings.
+-- Package updates preserve this file. hl.bind adds to a key's binds; hl.unbind it first to replace one.

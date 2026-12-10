@@ -38,15 +38,15 @@ elif command == 'dms':
     else:
         state['locking'] = True
         state['lock_requests'] = state.get('lock_requests', 0) + 1
-elif command == 'niri':
-    state['panel_off'] = True
+elif command in ('niri', 'hyprctl'):
+    state['panel_off'] = command
     state['locked_at_power_off'] = state.get('locked', False)
 path.write_text(json.dumps(state))
 """
 
 
 class LidCloseTest(unittest.TestCase):
-    def run_lid_close(self, **initial):
+    def run_lid_close(self, environment=None, **initial):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             state = directory / 'state.json'
@@ -54,11 +54,17 @@ class LidCloseTest(unittest.TestCase):
             service = directory / 'service'
             service.write_text(SERVICE)
             service.chmod(0o755)
-            for name in ('busctl', 'dms', 'niri'):
+            for name in ('busctl', 'dms', 'niri', 'hyprctl'):
                 (directory / name).symlink_to(service)
             subprocess.run(
                 ['bash', str(ROOT / 'desktop/usr/lib/arch-niri-dux/lid-close')],
-                env={**os.environ, 'PATH': f'{directory}:{os.environ["PATH"]}', 'LID_STATE': str(state)},
+                env={
+                    # A developer's own Hyprland session must not pick the power-off path.
+                    **{key: value for key, value in os.environ.items() if key != 'HYPRLAND_INSTANCE_SIGNATURE'},
+                    'PATH': f'{directory}:{os.environ["PATH"]}',
+                    'LID_STATE': str(state),
+                    **(environment or {}),
+                },
                 check=True,
                 timeout=10,
             )
@@ -66,9 +72,14 @@ class LidCloseTest(unittest.TestCase):
 
     def test_delayed_logind_state_locks_before_powering_off(self):
         state = self.run_lid_close(lid_delay=3)
-        self.assertTrue(state['panel_off'])
+        self.assertEqual(state['panel_off'], 'niri')
         self.assertTrue(state['locked_at_power_off'])
         self.assertEqual(state['lock_requests'], 1)
+
+    def test_hyprland_session_powers_off_through_hyprland(self):
+        state = self.run_lid_close(environment={'HYPRLAND_INSTANCE_SIGNATURE': 'session'})
+        self.assertEqual(state['panel_off'], 'hyprctl')
+        self.assertTrue(state['locked_at_power_off'])
 
     def test_already_locked_still_powers_off(self):
         state = self.run_lid_close(locked=True)
