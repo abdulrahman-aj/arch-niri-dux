@@ -99,7 +99,9 @@ def run_release(args, parser):
         vm.start(cdrom=False, network=True)
         installed_login(vm)
         mount_probes(vm)
-        probe(vm, 'upgrade', 'published-repository', timeout=300)
+        # The deadline only catches a hang: the pins alone are ~440 MB, so 300 s
+        # failed valid releases on links slower than ~12 Mbit/s.
+        probe(vm, 'upgrade', 'published-repository', timeout=1800)
         evidence.passed('Published repository and packages verify against offline trust and exact release hashes')
         vm.poweroff()
         vm.stop()
