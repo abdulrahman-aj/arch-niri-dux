@@ -25,6 +25,18 @@ def verify(vm, passed):
     passed('Bloom material wallpaper is the fresh-user default and rendered')
     probe(vm, 'desktop', 'account-seeded', timeout=180)
     passed('New account receives the seeded desktop defaults')
+    verify_desktop_menu(vm, passed)
+
+
+def verify_desktop_menu(vm, passed):
+    # Press the real chord, not a Niri spawn: the bind and the second-press
+    # close must both work while the launcher holds keyboard focus.
+    probe(vm, 'desktop', 'desktop-menu-closed')
+    vm.chord('meta_l', 'alt', 'spc')
+    probe(vm, 'desktop', 'desktop-menu-open')
+    vm.chord('meta_l', 'alt', 'spc')
+    probe(vm, 'desktop', 'desktop-menu-closed')
+    passed('Mod+Alt+Space shows the desktop menu and a second press closes it')
 
 
 def verify_lock(vm, passed):

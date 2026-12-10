@@ -123,6 +123,34 @@ def niri_overrides():
     )
 
 
+def launcher_shown():
+    layers = json.loads(user_command('niri', 'msg', '-j', 'layers', capture=True).stdout)
+    # Dux 2.1.2 maps its "dms:spotlight" layer only while the launcher is shown.
+    return any(layer['namespace'] == 'dms:spotlight' for layer in layers)
+
+
+def menu_processes():
+    pattern = '^(/bin/bash /usr/bin/arch-niri-dux-menu|dms dmenu)'
+    listed = subprocess.run(
+        ['pgrep', '-u', 'tester', '-a', '-f', pattern], stdout=subprocess.PIPE, text=True, check=False
+    )
+    return listed.stdout.splitlines()
+
+
+def desktop_menu_open():
+    wait_until(
+        'Desktop menu shown by the launcher',
+        lambda: launcher_shown() and any('dms dmenu' in line for line in menu_processes()),
+        timeout=15,
+    )
+    screenshot('02-desktop-menu.png')
+
+
+def desktop_menu_closed():
+    # No orphans: a stranded shell or dmenu client would reopen or block the menu.
+    wait_until('Desktop menu closed', lambda: not launcher_shown() and not menu_processes(), timeout=15)
+
+
 def desktop():
     versions = run('pacman', '-Q', 'arch-niri-dux', 'arch-niri-dux-baseline', stdout=subprocess.PIPE).stdout
     owned = [
@@ -579,6 +607,8 @@ if __name__ == '__main__':
         {
             'desktop': desktop,
             'niri-overrides': niri_overrides,
+            'desktop-menu-open': desktop_menu_open,
+            'desktop-menu-closed': desktop_menu_closed,
             'greeter': greeter,
             'fonts': fonts,
             'dux-components': dux_components,
