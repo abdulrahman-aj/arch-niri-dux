@@ -40,15 +40,22 @@ def greeter():
 
 
 def fonts():
-    # CJK text must not render as tofu, and regional variants must resolve to
-    # their own glyph shapes: Japanese text must not fall back to Chinese
-    # shapes. Assert what fc-match actually selects.
+    # Browsers resolve generic families before they know which glyphs to
+    # draw. Adding a Latin charset here would hide a non-Latin default.
     for pattern, expected in (
+        ('sans-serif', 'Noto Sans'),
+        ('system-ui', 'Noto Sans'),
+        # fc-match parses a bare hyphen as a size separator. Also exercise
+        # the literal CSS family names that browsers pass to fontconfig.
+        (r'sans\-serif', 'Noto Sans'),
+        (r'system\-ui', 'Adwaita Sans'),
         ('sans-serif:lang=ar', 'Noto Naskh Arabic'),
+        ('sans-serif:charset=0628', 'Noto Naskh Arabic'),
         ('Arial:charset=0627', 'Noto Naskh Arabic'),
         ('sans-serif:lang=ur:charset=0679', 'Noto Nastaliq Urdu'),
         ('Arial:charset=0041', 'Liberation Sans'),
         ('sans-serif:charset=0041', 'Noto Sans'),
+        # CJK languages share code points but need their own glyph shapes.
         ('sans-serif:lang=ja', 'Noto Sans CJK JP'),
         ('sans-serif:lang=zh-cn', 'Noto Sans CJK SC'),
         ('sans-serif:lang=zh-tw', 'Noto Sans CJK TC'),
@@ -228,7 +235,8 @@ def desktop():
         'file:///tmp/chromium-smoke.html >/run/verify/chromium.log 2>&1 &',
     )
     # Read a DOM result from the real Wayland browser, not just a running PID.
-    wait_until('Graphical Chromium verification page', browser_state)
+    state = wait_until('Graphical Chromium verification page', browser_state)
+    assert state['arabicNaskh'], 'Chromium system-ui Arabic rendering differs from Noto Naskh Arabic'
     user_command('wpctl', 'status')
     screenshot('02-desktop-apps.png')
 

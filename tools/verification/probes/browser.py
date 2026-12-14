@@ -72,6 +72,15 @@ button { font: inherit; padding: 16px; } video, canvas { width: 500px; display: 
 <script>
 const media = matchMedia('(prefers-color-scheme: dark)');
 const state = {scheme: '', changes: 0, capture: 'idle', frames: 0, width: 0, height: 0, file: 'idle'};
+// Only Arabic glyphs here. Spaces and ASCII digits use the primary Latin font.
+function arabicSample(family) {
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  context.font = '36px ' + family;
+  context.fillText('مرحبا١٢٣', 0, 75);
+  return canvas.toDataURL();
+}
+state.arabicNaskh = arabicSample('system-ui') === arabicSample('Noto Naskh Arabic');
 function publish() {
   state.scheme = media.matches ? 'dark' : 'light';
   document.title = 'DUX-VERIFY ' + JSON.stringify(state);
