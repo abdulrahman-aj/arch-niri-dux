@@ -530,6 +530,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n')
+            (root / 'packages.niri').write_text('niri\n')
             (root / 'iso-build-date').write_text('9999999999\n')
             marker = Path(bindir) / 'disk-touched'
             case_bin = make_bin(bindir, {'lsblk': lsblk_script([disk()])})
@@ -553,6 +554,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n')
+            (root / 'packages.niri').write_text('niri\n')
             marker = Path(bindir) / 'disk-touched'
             case_bin = make_bin(bindir, {'lsblk': lsblk_script([disk()])})
             for tool in ('sgdisk', 'wipefs'):
@@ -575,6 +577,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n')
+            (root / 'packages.niri').write_text('niri\n')
             (root / 'offline.db').write_bytes(b'db')
             (root / 'base-1.pkg.tar.zst').write_bytes(b'pkg')
             import hashlib as _hashlib
@@ -618,6 +621,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n')
+            (root / 'packages.niri').write_text('niri\n')
             (root / 'offline.db').write_bytes(b'db')
             (root / 'base-1.pkg.tar.zst').write_bytes(b'pkg')
             import hashlib as _hashlib
@@ -663,6 +667,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\nlinux\n')
+            (root / 'packages.niri').write_text('niri\n')
             (root / 'offline.db').write_bytes(b'db')
             (root / 'base-1.pkg.tar.zst').write_bytes(b'pkg')
             import hashlib as _hashlib
@@ -711,6 +716,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n--root=/\n')
+            (root / 'packages.niri').write_text('niri\n')
             marker = Path(bindir) / 'disk-touched'
             case_bin = make_bin(bindir, {'lsblk': lsblk_script([disk()])})
             make_bin(case_bin.parent, {'sgdisk': marker_script(marker)})
@@ -728,6 +734,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n')
+            (root / 'packages.niri').write_text('niri\n')
             (root / 'packages.nvidia').write_text('nvidia-open\n--root=/\n')
             marker = Path(bindir) / 'disk-touched'
             case_bin = make_bin(bindir, {'lsblk': lsblk_script([disk()])})
@@ -746,6 +753,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n')
+            (root / 'packages.niri').write_text('niri\n')
             package = root / 'base.pkg.tar.zst'
             package.write_bytes(b'package')
             checksum = hashlib.sha256(package.read_bytes()).hexdigest()
@@ -810,6 +818,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n--root=/\n')
+            (root / 'packages.niri').write_text('niri\n')
             marker = Path(bindir) / 'disk-touched'
             case_bin = make_bin(bindir, {'lsblk': lsblk_script([disk()])})
             make_bin(case_bin.parent, {'sgdisk': marker_script(marker)})
@@ -826,6 +835,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n')
+            (root / 'packages.niri').write_text('niri\n')
             (root / 'offline.db').write_bytes(b'db')
             (root / 'base-1.pkg.tar.zst').write_bytes(b'pkg')
             import hashlib as _hashlib
@@ -916,6 +926,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n--root=/\n')
+            (root / 'packages.niri').write_text('niri\n')
             marker = Path(bindir) / 'disk-touched'
             case_bin = make_bin(bindir, {'lsblk': lsblk_script([disk()])})
             make_bin(case_bin.parent, {'sgdisk': marker_script(marker)})
@@ -935,6 +946,7 @@ class InstallerSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as bindir:
             root = Path(directory)
             (root / 'packages.target').write_text('base\n')
+            (root / 'packages.niri').write_text('niri\n')
             (root / 'offline.db').write_bytes(b'db')
             (root / 'base-1.pkg.tar.zst').write_bytes(b'pkg')
             import hashlib as _hashlib

@@ -4,8 +4,10 @@
 `tools.release.repository` owns signing, publication and release history selection.
 The builder uses the artifact consumer; publication remains behind `tools/release/publish.sh`.
 
-[`integration/PKGBUILD`](integration/PKGBUILD) builds two packages.
-`arch-niri-dux` installs the desktop configuration and scripts. The
+[`integration/PKGBUILD`](integration/PKGBUILD) builds four packages.
+`arch-niri-dux-common` installs the shared desktop configuration and scripts;
+`arch-niri-dux` adds Niri and `arch-niri-dux-hyprland` adds Hyprland. The
+installer picks one or both. The
 `arch-niri-dux-baseline` metapackage requires the packages listed in
 `packages.target`. Removing it lets you remove optional apps while keeping
 integration updates.

@@ -1,6 +1,6 @@
 # tools/packages/integration.py supplies the local source archive and its checksum.
 pkgbase='arch-niri-dux'
-pkgname=(arch-niri-dux arch-niri-dux-baseline)
+pkgname=(arch-niri-dux arch-niri-dux-common arch-niri-dux-hyprland arch-niri-dux-baseline)
 pkgver=0.3.2
 pkgrel=1
 pkgdesc='Arch Niri Dux desktop integration'
@@ -15,10 +15,58 @@ prepare() {
     sed '/^include /d' "$defaults/config.kdl" >"$defaults/defaults.kdl"
     printf '\ninclude "binds.kdl"\n' >>"$defaults/defaults.kdl"
     sed 's/{{TERMINAL_COMMAND}}/xdg-terminal-exec/g' "$defaults/dms/binds.kdl" >"$defaults/binds.kdl"
+    local hypr="$srcdir/desktop/usr/share/arch-niri-dux/hypr"
+    # Same shape as Niri: Dux's entrypoint without its home requires, then the
+    # stock binds, then our scrolling layout. The skel entrypoint adds the rest.
+    sed '/^require(/d' "$hypr/hyprland.lua" >"$hypr/defaults.lua"
+    printf '\ndofile("/usr/share/arch-niri-dux/hypr/%s.lua")' binds scrolling >>"$hypr/defaults.lua"
+    printf '\n' >>"$hypr/defaults.lua"
+    sed 's/{{TERMINAL_COMMAND}}/xdg-terminal-exec/g' "$hypr/dms/binds.lua" >"$hypr/binds.lua"
 }
 
+# arch-niri-dux keeps its name for the Niri desktop, so existing installs
+# upgrade into the split with the same files and no migration.
 package_arch-niri-dux() {
-    depends=(bash python systemd pacman niri 'dux-shell>=2.1.2' dux-greeter-bin dux-search-bin dux-calendar-bin
+    pkgdesc='Arch Niri Dux desktop integration for Niri'
+    depends=(arch-niri-dux-common niri)
+    backup=(etc/xdg/xdg-desktop-portal/niri-portals.conf)
+    local share="$srcdir/desktop/usr/share/arch-niri-dux"
+    install -d "$pkgdir/usr/share/arch-niri-dux"
+    cp -a "$share/niri" "$pkgdir/usr/share/arch-niri-dux/"
+    install -Dm644 "$share/session.kdl" -t "$pkgdir/usr/share/arch-niri-dux/"
+    install -d "$pkgdir/etc/skel/.config"
+    cp -a "$srcdir/desktop/etc/skel/.config/niri" "$pkgdir/etc/skel/.config/"
+    # The pinned DMS fragments are the source of truth; new homes seed from them.
+    install -Dm644 "$share/niri/dms/"{colors,layout,alttab,input}.kdl -t "$pkgdir/etc/skel/.config/niri/dms/"
+    install -Dm644 "$srcdir/desktop/etc/xdg/xdg-desktop-portal/niri-portals.conf" \
+        -t "$pkgdir/etc/xdg/xdg-desktop-portal/"
+    install -Dm644 "$srcdir/desktop/etc/nvidia/nvidia-application-profiles-rc.d/50-arch-niri-dux-niri.json" \
+        -t "$pkgdir/etc/nvidia/nvidia-application-profiles-rc.d/"
+    # Originals remain pinned source inputs; sessions load the generated files.
+    rm "$pkgdir/usr/share/arch-niri-dux/niri/config.kdl" "$pkgdir/usr/share/arch-niri-dux/niri/dms/binds.kdl"
+    install -Dm644 "$share/DUX-LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
+
+package_arch-niri-dux-hyprland() {
+    pkgdesc='Arch Niri Dux desktop integration for Hyprland'
+    depends=(arch-niri-dux-common hyprland xdg-desktop-portal-hyprland)
+    backup=(etc/xdg/xdg-desktop-portal/hyprland-portals.conf)
+    local share="$srcdir/desktop/usr/share/arch-niri-dux"
+    install -d "$pkgdir/usr/share/arch-niri-dux"
+    cp -a "$share/hypr" "$pkgdir/usr/share/arch-niri-dux/"
+    install -d "$pkgdir/etc/skel/.config"
+    cp -a "$srcdir/desktop/etc/skel/.config/hypr" "$pkgdir/etc/skel/.config/"
+    install -Dm644 "$share/hypr/dms/"{binds-user,colors,layout,outputs,cursor,input,windowrules}.lua \
+        -t "$pkgdir/etc/skel/.config/hypr/dms/"
+    install -Dm644 "$srcdir/desktop/etc/xdg/xdg-desktop-portal/hyprland-portals.conf" \
+        -t "$pkgdir/etc/xdg/xdg-desktop-portal/"
+    rm "$pkgdir/usr/share/arch-niri-dux/hypr/hyprland.lua" "$pkgdir/usr/share/arch-niri-dux/hypr/dms/binds.lua"
+    install -Dm644 "$share/DUX-LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
+
+package_arch-niri-dux-common() {
+    pkgdesc='Arch Niri Dux desktop integration shared by every compositor'
+    depends=(bash python systemd pacman 'dux-shell>=2.1.2' dux-greeter-bin dux-search-bin dux-calendar-bin
              dux-files-bin greetd gnome-keyring matugen adw-gtk-theme gtk3
              xdg-desktop-portal-gnome xdg-desktop-portal-gtk xdg-terminal-exec xdg-utils nftables)
     backup=(etc/snapper/configs/root etc/mkinitcpio.conf.d/arch-niri-dux.conf
@@ -26,9 +74,12 @@ package_arch-niri-dux() {
             etc/profile.d/dux-localbin.sh etc/profile.d/dux-editor.sh
             etc/pacman.d/arch-niri-dux.conf
             etc/systemd/logind.conf.d/30-lid.conf
-            etc/xdg/mimeapps.list etc/xdg/xdg-desktop-portal/niri-portals.conf
+            etc/xdg/mimeapps.list
             etc/xdg/xdg-terminals.list)
     cp -a "$srcdir/desktop/etc" "$srcdir/desktop/usr" "$pkgdir/"
+    # Compositor packages own these.
+    rm -r "$pkgdir/usr/share/arch-niri-dux/"{niri,hypr,session.kdl} "$pkgdir/etc/skel/.config/"{niri,hypr} \
+        "$pkgdir/etc/xdg/xdg-desktop-portal" "$pkgdir/etc/nvidia"
     # Dux Files answers org.freedesktop.FileManager1 ("Show in folder"); a link
     # tracks dux-files-bin instead of a copy that drifts. The user directory
     # wins over Nautilus's system file of the same name; dbus-broker logs one
@@ -36,9 +87,6 @@ package_arch-niri-dux() {
     install -d "$pkgdir/etc/skel/.local/share/dbus-1/services"
     ln -s /usr/share/dfiles/org.freedesktop.FileManager1.service \
         "$pkgdir/etc/skel/.local/share/dbus-1/services/org.freedesktop.FileManager1.service"
-    # The pinned DMS fragments are the source of truth; new homes seed from them.
-    install -Dm644 "$srcdir/desktop/usr/share/arch-niri-dux/niri/dms/"{colors,layout,alttab,input}.kdl \
-        -t "$pkgdir/etc/skel/.config/niri/dms/"
     install -d "$pkgdir/usr/lib/arch-niri-dux/migrations"
     # Fresh accounts never execute migrations: useradd -m copies these markers
     # as a complete set. None ship today; the loop stays for future scripts.
@@ -58,18 +106,15 @@ package_arch-niri-dux() {
         "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants/"
     chmod 0755 "$pkgdir/usr/lib/arch-niri-dux/apply-nvidia" \
         "$pkgdir/usr/lib/arch-niri-dux/initialize-application-themes" \
-        "$pkgdir/usr/lib/arch-niri-dux/lid-close"
-    install -Dm644 "$srcdir/desktop/usr/share/arch-niri-dux/DUX-LICENSE" \
-        "$pkgdir/usr/share/licenses/$pkgname/DUX-LICENSE"
-    # Originals remain pinned source inputs; sessions load the generated files.
-    rm "$pkgdir/usr/share/arch-niri-dux/niri/config.kdl" \
-        "$pkgdir/usr/share/arch-niri-dux/niri/dms/binds.kdl" \
-        "$pkgdir/usr/share/arch-niri-dux/DUX-LICENSE"
+        "$pkgdir/usr/lib/arch-niri-dux/lid-close" \
+        "$pkgdir/usr/lib/arch-niri-dux/greeter"
+    rm "$pkgdir/usr/share/arch-niri-dux/DUX-LICENSE"
 }
 
 package_arch-niri-dux-baseline() {
     pkgdesc='Maintained application and system baseline for Arch Niri Dux'
-    depends=(arch-niri-dux)
+    # Either compositor package satisfies the desktop; the installer picks them.
+    depends=(arch-niri-dux-common)
     local line package
     while IFS= read -r line; do
         package=${line%%#*}

@@ -384,6 +384,10 @@ def install(settings, state=None, progress=None):
     # The driver joins the first pacstrap, so its modules exist before the
     # initramfs is built, and the preflight checks its signatures.
     driver_packages = payload.package_list(nvidia.LISTS[driver]) if driver else []
+    desktop_packages = []
+    for name in wizard.COMPOSITORS[settings.compositor]:
+        package_list, integration = wizard.DESKTOPS[name]
+        desktop_packages += [*payload.package_list(package_list), integration]
     progress.step(1, 'Checking the offline package payload')
     payload.check_installation_clock()
     payload.verify_repository(payload.REPO)
@@ -435,7 +439,7 @@ def install(settings, state=None, progress=None):
             '%f',
             *packages,
             *driver_packages,
-            'arch-niri-dux',
+            *desktop_packages,
             'arch-niri-dux-baseline',
             capture=True,
         )
@@ -453,7 +457,7 @@ def install(settings, state=None, progress=None):
         ):
             progress.step(3, 'Installing packages from the USB', packages=True)
             # Delay snap-pac until Snapper and a bootable baseline exist.
-            base_packages = [package for package in packages if package != 'snap-pac'] + ['arch-niri-dux']
+            base_packages = [package for package in packages if package != 'snap-pac'] + desktop_packages
             luks_uuid = run('blkid', '-s', 'UUID', '-o', 'value', encrypted, capture=True)
             filesystem_uuid = run('blkid', '-s', 'UUID', '-o', 'value', mapped, capture=True)
             # Both EFI deployment and kernel hooks may register firmware entries.

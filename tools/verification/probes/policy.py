@@ -91,7 +91,8 @@ def check():
         for name in ('hibernate', 'hybrid-sleep', 'suspend-then-hibernate')
     ]
     for path in owned:
-        assert output('pacman', '-Qqo', path) == 'arch-niri-dux', path
+        # Shared files moved to arch-niri-dux-common; Niri's stay in arch-niri-dux.
+        assert output('pacman', '-Qqo', path) in ('arch-niri-dux', 'arch-niri-dux-common'), path
     for unit in SYSTEM_UNITS:
         assert output('systemctl', 'is-enabled', unit) == 'enabled', unit
     disabled = subprocess.run(

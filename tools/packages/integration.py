@@ -17,7 +17,7 @@ from tools.digest import digest
 
 from tools.packages import inputs as package_lock
 
-NAMES = {'arch-niri-dux', 'arch-niri-dux-baseline'}
+NAMES = {'arch-niri-dux', 'arch-niri-dux-common', 'arch-niri-dux-hyprland', 'arch-niri-dux-baseline'}
 
 
 def version(root):
@@ -104,7 +104,7 @@ def build_packages(root, workspace, destination, epoch):
             raise ValueError(f'Unexpected package: {path}')
         result.append(dict(name=name, filename=path.name, sha256=digest(path)))
     if {entry['name'] for entry in result} != NAMES or len(result) != len(NAMES):
-        raise ValueError('Expected both of our packages.')
+        raise ValueError('Expected every one of our packages.')
     provenance = dict(
         version=version(root),
         source_sha256=digest(archive),

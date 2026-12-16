@@ -4,5 +4,5 @@ service = "arch-niri-dux"
 [terminal]
 vt = 1
 [default_session]
-command = "dms-greeter --command niri"
+command = "/usr/lib/arch-niri-dux/greeter"
 user = "greeter"

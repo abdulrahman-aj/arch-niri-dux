@@ -64,8 +64,7 @@ class SignedReleaseTests(unittest.TestCase):
                 dict(
                     tag='v0.1.0-1',
                     packages={
-                        'arch-niri-dux': '0.1.0-1',
-                        'arch-niri-dux-baseline': '0.1.0-1',
+                        **dict.fromkeys(release.build.NAMES, '0.1.0-1'),
                         'dux-example-bin': '2.0.0-1',
                     },
                 )
@@ -212,7 +211,7 @@ class SignedReleaseTests(unittest.TestCase):
         self.app_recipe('2.1.0-2')
         boundary = dict(
             tag='v0.1.0-2',
-            packages={'arch-niri-dux': '0.1.0-2', 'arch-niri-dux-baseline': '0.1.0-2', 'dux-example-bin': '2.1.0-2'},
+            packages={**dict.fromkeys(release.build.NAMES, '0.1.0-2'), 'dux-example-bin': '2.1.0-2'},
         )
         (self.root / 'keys/integration-history-start.json').write_text(json.dumps(boundary))
         built = self.packages(self.root / 'fresh')
@@ -262,8 +261,7 @@ class SignedReleaseTests(unittest.TestCase):
             self.assertEqual(
                 {name.split('/')[0] for name in database.getnames()},
                 {
-                    'arch-niri-dux-0.1.0-2',
-                    'arch-niri-dux-baseline-0.1.0-2',
+                    *(f'{name}-0.1.0-2' for name in release.build.NAMES),
                     'dux-example-bin-2.1.0-1',
                     'limine-mkinitcpio-hook-1.40.0-2',
                     'limine-snapper-sync-1.32.1-2',

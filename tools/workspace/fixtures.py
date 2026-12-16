@@ -40,6 +40,8 @@ def main_fixtures(registry=None, checkout=ROOT):
         elif inputs.get('nvidia'):
             # Fast runs qualify the default install; this disk carries a forced driver.
             reason = 'installed with a forced NVIDIA driver'
+        elif inputs.get('compositor') not in (None, 'niri'):
+            reason = 'installed with a non-default compositor'
         elif recorded.get('dirty') is not False:
             reason = 'checkout is dirty or its clean state is unrecorded'
         else:
