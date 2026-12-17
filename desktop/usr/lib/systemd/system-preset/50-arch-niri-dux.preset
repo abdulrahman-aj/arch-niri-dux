@@ -1,6 +1,7 @@
 enable NetworkManager.service
 enable bluetooth.service
 enable snapper-cleanup.timer
+enable paccache.timer
 enable limine-snapper-sync.service
 enable systemd-timesyncd.service
 enable power-profiles-daemon.service
