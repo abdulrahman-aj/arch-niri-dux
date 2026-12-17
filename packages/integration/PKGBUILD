@@ -13,14 +13,15 @@ prepare() {
     local defaults="$srcdir/desktop/usr/share/arch-niri-dux/niri"
     # Keep pinned upstream files intact; user includes resolve in the user's home.
     sed '/^include /d' "$defaults/config.kdl" >"$defaults/defaults.kdl"
-    printf '\ninclude "binds.kdl"\n' >>"$defaults/defaults.kdl"
+    printf '\ninclude "binds.kdl"\ninclude "extra-binds.kdl"\n' >>"$defaults/defaults.kdl"
     sed 's/{{TERMINAL_COMMAND}}/xdg-terminal-exec/g' "$defaults/dms/binds.kdl" >"$defaults/binds.kdl"
 }
 
 package_arch-niri-dux() {
     depends=(bash python systemd pacman niri 'dux-shell>=2.1.2' dux-greeter-bin dux-search-bin dux-calendar-bin
              dux-files-bin greetd gnome-keyring matugen adw-gtk-theme gtk3
-             xdg-desktop-portal-gnome xdg-desktop-portal-gtk xdg-terminal-exec xdg-utils nftables)
+             xdg-desktop-portal-gnome xdg-desktop-portal-gtk xdg-terminal-exec xdg-utils nftables
+             gpu-screen-recorder jq tesseract-data-eng zbar)
     backup=(etc/snapper/configs/root etc/mkinitcpio.conf.d/arch-niri-dux.conf
             etc/fonts/conf.d/50-arabic.conf etc/fonts/conf.d/51-cjk.conf etc/greetd/dux.toml
             etc/profile.d/dux-localbin.sh etc/profile.d/dux-editor.sh
@@ -51,7 +52,12 @@ package_arch-niri-dux() {
     # Local firewall rules; the package ruleset includes *.nft from here.
     install -d "$pkgdir/etc/arch-niri-dux/firewall.d"
     chmod 0755 "$pkgdir/usr/bin/arch-niri-dux-migrate" \
-        "$pkgdir/usr/bin/arch-niri-dux-keyring-recover"
+        "$pkgdir/usr/bin/arch-niri-dux-keyring-recover" \
+        "$pkgdir/usr/bin/arch-niri-dux-menu" \
+        "$pkgdir/usr/bin/arch-niri-dux-screenrecord" \
+        "$pkgdir/usr/bin/arch-niri-dux-launch-or-focus" \
+        "$pkgdir/usr/bin/arch-niri-dux-pkg" \
+        "$pkgdir/usr/bin/arch-niri-dux-capture"
     # Vendor wants apply to already-installed systems too; /etc can override.
     install -d "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants"
     ln -s ../arch-niri-dux-migrate.service \
@@ -59,6 +65,7 @@ package_arch-niri-dux() {
     chmod 0755 "$pkgdir/usr/lib/arch-niri-dux/apply-nvidia" \
         "$pkgdir/usr/lib/arch-niri-dux/initialize-application-themes" \
         "$pkgdir/usr/lib/arch-niri-dux/lid-close"
+    chmod 0755 "$pkgdir/usr/bin/arch-niri-dux-update-firmware"
     install -Dm644 "$srcdir/desktop/usr/share/arch-niri-dux/DUX-LICENSE" \
         "$pkgdir/usr/share/licenses/$pkgname/DUX-LICENSE"
     # Originals remain pinned source inputs; sessions load the generated files.

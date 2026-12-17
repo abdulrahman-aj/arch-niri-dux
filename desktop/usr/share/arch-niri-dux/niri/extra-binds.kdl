@@ -1,0 +1,21 @@
+// Binds this project adds to the vendored Dux set. defaults.kdl includes this
+// after binds.kdl, so the user's dms/binds.kdl and overrides.kdl still win.
+binds {
+    // Omarchy's notification keys are the Super+Comma family. Mod+Comma is Dux
+    // Settings, so Ctrl takes Omarchy's act-on-latest; Alt and Shift keep their
+    // Omarchy meanings. Do not disturb is in the desktop menu's Toggle level.
+    Mod+Alt+Comma hotkey-overlay-title="Dismiss Notification" { spawn "dms" "ipc" "call" "notifications" "dismiss"; }
+    Mod+Ctrl+Comma hotkey-overlay-title="Open Latest Notification" { spawn "dms" "ipc" "call" "notifications" "invokeLast"; }
+    Mod+Shift+Comma hotkey-overlay-title="Dismiss All Notifications" { spawn "dms" "ipc" "call" "notifications" "clearAll"; }
+    // Omarchy users know this chord for its system menu.
+    Mod+Alt+Space hotkey-overlay-title="Desktop Menu" { spawn "arch-niri-dux-menu"; }
+    // Next to Dux's Print screenshot chords; a second press stops and saves.
+    Shift+Print hotkey-overlay-title="Screen Recording: Start/Stop" { spawn "arch-niri-dux-screenrecord"; }
+    // Omarchy's emoji chord; ":e" is the emoji launcher plugin's trigger.
+    Mod+Ctrl+E hotkey-overlay-title="Emoji Picker" { spawn "dms" "ipc" "call" "spotlight" "toggleQuery" ":e "; }
+    // Focus the default app's window if one is open, else launch it. Omarchy
+    // uses Super+Shift+B and Super+Shift+F; Dux's Mod+Shift+F is fullscreen,
+    // so files take Mod+E as on Windows, GNOME and KDE.
+    Mod+Shift+B hotkey-overlay-title="Browser" { spawn "arch-niri-dux-launch-or-focus" "x-scheme-handler/https"; }
+    Mod+E hotkey-overlay-title="Files" { spawn "arch-niri-dux-launch-or-focus" "inode/directory"; }
+}

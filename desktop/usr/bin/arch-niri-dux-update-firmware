@@ -1,0 +1,31 @@
+#!/bin/bash
+# Checks for firmware updates and installs the ones the user accepts, after
+# Omarchy's omarchy-update-firmware. The desktop menu runs it in a terminal.
+#
+# fwupdmgr's per-update question is the only confirmation: fwupd's polkit
+# rules let wheel users flash internal firmware without a password. Until it
+# is answered, nothing is staged on the ESP or in EFI variables. Unlike
+# Omarchy, this does not copy fwupdx64.efi to the ESP up front; fwupd copies
+# it when an update is accepted and removes it after.
+set -u
+
+# Without a terminal fwupdmgr skips every question and installs all it finds.
+if [[ ! -t 0 || ! -t 1 ]]; then
+    echo 'Run this in a terminal: fwupdmgr asks before installing only when it has one.' >&2
+    exit 1
+fi
+
+status=0
+echo 'Checking for firmware updates...'
+# --force: without it, refresh exits 2 when the metadata is already recent.
+if fwupdmgr refresh --force; then
+    fwupdmgr update
+else
+    status=$?
+    printf '\nCould not download the firmware list; see the error above.\n'
+fi
+
+# The terminal closes when this exits; keep the result readable until then.
+read -rsn1 -p $'\nPress any key to close.'
+echo
+exit "${status}"

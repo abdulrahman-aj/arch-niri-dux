@@ -139,6 +139,7 @@ def run_fixture(args, parser):
         probe(vm, 'policy', 'check', timeout=180)
         probe(vm, 'desktop', 'niri-overrides', timeout=180)
         probe(vm, 'desktop', 'account-seeded', timeout=180)
+        probe(vm, 'desktop', 'bundled-themes', timeout=180)
         # Error gate on the final clean boot, before FAST-PASSED is written.
         # Deliberate-failure probes ran in earlier boots only.
         gate.collect(vm, directory)
@@ -159,6 +160,7 @@ def run_fixture(args, parser):
                         'presets',
                         'greetd login and unlocked keyring',
                         'systemd drop-ins',
+                        'bundled themes listed offline',
                     ],
                 },
                 indent=2,
@@ -171,7 +173,7 @@ def run_fixture(args, parser):
             print(f'VM kept running in {directory} (holds 8 GiB guest RAM until stopped).')
             print(f"  Shell:      {console} sh '<command>'")
             print(f'  Screenshot: {console} shot <name.png>')
-            print(f'  Click/key:  {console} click <x_frac> <y_frac> | key <qcode>')
+            print(f'  Click/key:  {console} click <x_frac> <y_frac> | key <qcode> [<qcode>...]')
             print(f'  Probe:      {console} probe <module> <function>')
             print(f"  Files:      cp <src> {directory}/, then sh 'cp /run/verify/<name> <dest>'")
             print(f'  Stop:       {console} poweroff')

@@ -25,12 +25,12 @@ lint-in-dev:
 	python3 -m tools.dev.lint_patterns
 	python3 -m tools.dev.lint_references
 	actionlint
-	ruff check . desktop/usr/bin/arch-niri-dux-keyring-recover
-	ruff format --check . desktop/usr/bin/arch-niri-dux-keyring-recover
+	ruff check . desktop/usr/bin/arch-niri-dux-keyring-recover desktop/usr/bin/arch-niri-dux-launch-or-focus
+	ruff format --check . desktop/usr/bin/arch-niri-dux-keyring-recover desktop/usr/bin/arch-niri-dux-launch-or-focus
 	python3 -m tools.dev.lint_shell
 	python3 -m tools.dev.lint_shell --check-format
 fmt:
-	./scripts/in-dev-shell ruff format . desktop/usr/bin/arch-niri-dux-keyring-recover
+	./scripts/in-dev-shell ruff format . desktop/usr/bin/arch-niri-dux-keyring-recover desktop/usr/bin/arch-niri-dux-launch-or-focus
 	./scripts/in-dev-shell python3 -m tools.dev.lint_shell --format
 # -t . loads tests/__init__.py (root refusal, git scrub) before any test module.
 test: lint
