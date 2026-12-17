@@ -125,6 +125,14 @@ sudo pacman -Syu nvidia-open nvidia-utils lib32-nvidia-utils libva-nvidia-driver
 sudo pacman -Syu nvidia-580xx-dkms nvidia-580xx-utils lib32-nvidia-580xx-utils linux-headers
 ```
 
+## Keyboard
+
+`~/.config/dms/config.d/00-arch-niri-dux-keyboard.json` sets key repeat to
+start after 250 ms at 40 characters a second, as Omarchy does; Niri's own
+default (600 ms, 25 a second) feels sluggish. Dux writes it into Niri's input
+config at startup; change it in Dux Settings, Input, Keyboard. New accounts get it
+from `/etc/skel`; existing accounts keep their settings.
+
 ## Locking
 
 The [Dux defaults](#dux-defaults-and-updates) seeder writes lock choices into
