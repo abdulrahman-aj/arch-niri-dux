@@ -171,7 +171,7 @@ def run_fixture(args, parser):
             print(f'VM kept running in {directory} (holds 8 GiB guest RAM until stopped).')
             print(f"  Shell:      {console} sh '<command>'")
             print(f'  Screenshot: {console} shot <name.png>')
-            print(f'  Click/key:  {console} click <x_frac> <y_frac> | key <qcode>')
+            print(f'  Click/key:  {console} click <x_frac> <y_frac> | key <qcode> [<qcode>...]')
             print(f'  Probe:      {console} probe <module> <function>')
             print(f"  Files:      cp <src> {directory}/, then sh 'cp /run/verify/<name> <dest>'")
             print(f'  Stop:       {console} poweroff')

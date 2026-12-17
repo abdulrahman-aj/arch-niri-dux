@@ -100,9 +100,9 @@ def main():
                 parser.error('click coordinates must be numbers between 0 and 1.')
             vm.click(x, y)
         elif args.verb == 'key':
-            if len(args.args) != 1:
-                parser.error('key needs a QMP key name.')
-            vm.chord(args.args[0])
+            if not args.args:
+                parser.error('key needs QMP key names; several press together as a chord.')
+            vm.chord(*args.args)
         elif args.verb == 'poweroff':
             if args.args:
                 parser.error('poweroff takes no arguments.')
