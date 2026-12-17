@@ -124,8 +124,16 @@ gpg --homedir "$install_keyring" --batch --import-ownertrust /build/install-owne
 gpg --homedir "$install_keyring" --batch --check-trustdb
 gpgconf --homedir "$install_keyring" --kill all
 if [[ $integration_mode == development ]]; then
-    # Rehearsals serve the ISO payload with the same offline-trusted identity.
-    cp /build/payload/repo/offline.db.tar.gz /source/out/integration/arch-niri-dux.db
+    # Rehearsals serve the ISO payload with the same offline-trusted identity,
+    # behind a database listing only what Pages serves (repository.py publish),
+    # so a dependency Pages lacks fails the rehearsal too.
+    served=$(python -c 'import json, sys; m = json.load(open(sys.argv[1])); print(*(e["filename"] for e in m["packages"] + m["apps"] + m["omarchy"]), sep="\n")' \
+        /build/integration-packages/integration.manifest.json)
+    mapfile -t served <<<"$served"
+    rm -rf /build/pages
+    mkdir /build/pages
+    (cd /build/payload/repo && repo-add --include-sigs /build/pages/arch-niri-dux.db.tar.gz "${served[@]}")
+    cp /build/pages/arch-niri-dux.db.tar.gz /source/out/integration/arch-niri-dux.db
     gpg --homedir /build/development-signing --batch --detach-sign /source/out/integration/arch-niri-dux.db
     gpgconf --homedir /build/development-signing --kill all
     rm -rf /build/development-signing /build/development-public.gpg
