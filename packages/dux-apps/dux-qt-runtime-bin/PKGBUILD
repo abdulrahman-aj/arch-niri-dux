@@ -1,0 +1,42 @@
+# Maintainer: Avenge Media <avengemediallc at gmail dot com>
+_pkgauthor=duxlabs-dev
+_repo=dux-qt-runtime
+
+pkgname=dux-qt-runtime-bin
+pkgver=0.4.88
+pkgrel=1
+# Upstream builds each release against one Qt version and names it in the asset.
+# No Qt version pin: it would block pacman -Syu on every Arch Qt update.
+_qtver_x86_64=6.12.1
+_qtver_aarch64=6.12.1
+pkgdesc='Quickshell QML runtime as a shared library for Dux Files, Calendar and Greeter (prebuilt)'
+arch=('x86_64' 'aarch64')
+url="https://github.com/${_pkgauthor}/${_repo}"
+_urlraw="https://raw.githubusercontent.com/${_pkgauthor}/${_repo}/v${pkgver}"
+_urlrel="${url}/releases/download/v${pkgver}"
+license=('LGPL-3.0-only')
+depends=('cpptrace' 'gcc-libs' 'glib2' 'libdrm' 'libglvnd' 'libpipewire' 'libxcb' 'libxkbcommon'
+         'mesa' 'pam' 'polkit' 'qt6-base' 'qt6-declarative' 'qt6-wayland' 'wayland')
+optdepends=('qt6-svg: svg images and icons')
+provides=("${_repo}=${pkgver}" 'libdux-qt-runtime.so' "dux-qt-base=${pkgver}")
+conflicts=("${_repo}" "${_repo}-git" 'dux-qt-base' 'dux-qt-base-git' 'dux-qt-base-bin')
+
+source=(
+  "LICENSE-${pkgver}::${_urlraw}/LICENSE"
+  "LICENSE-GPL-${pkgver}::${_urlraw}/LICENSE-GPL"
+)
+source_x86_64=("${_repo}-${pkgver}-qt${_qtver_x86_64}-x86_64.tar.zst::${_urlrel}/${_repo}-${pkgver}-qt${_qtver_x86_64}-x86_64.tar.zst")
+source_aarch64=("${_repo}-${pkgver}-qt${_qtver_aarch64}-aarch64.tar.zst::${_urlrel}/${_repo}-${pkgver}-qt${_qtver_aarch64}-aarch64.tar.zst")
+
+sha256sums=('e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118'
+            '1b3782ccad7b8614100cda30d3faf42fc39f2e97932908c543005053b654ca68')
+sha256sums_x86_64=('6ebfd39567179d4907e577f5215471683551aaa772b0db48c7ef5b3fedb5693b')
+sha256sums_aarch64=('14a604af8b4c8eb7d051cd3d31461411937dea47b8e0d88deca907142a6e0732')
+
+package() {
+  cd "${srcdir}" || exit 1
+
+  cp -a usr "${pkgdir}/"
+  install -Dm644 "LICENSE-${pkgver}"     "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "LICENSE-GPL-${pkgver}" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-GPL"
+}

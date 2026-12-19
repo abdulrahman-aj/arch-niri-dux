@@ -61,13 +61,14 @@ class DesktopProbeTests(unittest.TestCase):
         with patch.object(guest.urllib.request, 'urlopen', return_value=response):
             self.assertEqual(guest.browser_state(), state)
 
-    def test_file_dialog_waits_for_the_page_and_open_dialog_before_screenshot(self):
+    def test_file_dialog_waits_for_the_page_and_floating_chooser_before_screenshot(self):
         pages = iter([io.StringIO('[]'), self.page({'file': 'pending'})])
         listings = iter(
             [
                 [],
-                [{'app_id': 'dev.duxlabs.files', 'title': 'Save'}],
-                [{'app_id': 'dev.duxlabs.files', 'title': 'Open file'}],
+                [{'app_id': 'dev.duxlabs.files', 'title': 'Open file', 'is_floating': True}],
+                [{'app_id': 'dev.duxlabs.files.chooser', 'title': 'Open file', 'is_floating': False}],
+                [{'app_id': 'dev.duxlabs.files.chooser', 'title': 'Open file', 'is_floating': True}],
             ]
         )
         image = base64.b64decode(

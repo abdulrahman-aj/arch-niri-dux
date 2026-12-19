@@ -1,26 +1,27 @@
 [
   {
     "name": "lib32-nvidia-580xx-utils",
-    "version": "580.178.04-1.1",
-    "filename": "lib32-nvidia-580xx-utils-580.178.04-1.1-x86_64.pkg.tar.zst",
-    "sha256": "47dbc996f2976ded83c0c1712d32a12ddb7814c9c86de478d0af06e1454a25fb",
-    "url": "https://pkgs.omarchy.org/stable/x86_64/lib32-nvidia-580xx-utils-580.178.04-1.1-x86_64.pkg.tar.zst",
+    "version": "580.196.11-2",
+    "filename": "lib32-nvidia-580xx-utils-580.196.11-2-x86_64.pkg.tar.zst",
+    "sha256": "f775e56664e3e8a6b01a10ea63fe37de72f0685d4ec646c24264a4f31d73caca",
+    "url": "https://pkgs.omarchy.org/stable/x86_64/lib32-nvidia-580xx-utils-580.196.11-2-x86_64.pkg.tar.zst",
     "repository": "omarchy",
-    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCan4W8gAKCRDwE07mgMrFccCxAQDU+OmlOU/ua79SnPZEG9YxwOHRTznuuMmlNXIqSgYLZAEAlHCcKsLXWfB9xog4IKefz3ycvOgy4lwFKaHM9R58kwQ=",
+    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCaxMh0wAKCRDwE07mgMrFcbEjAP95xdgP7vulmtjFBw3hN3c2sJA5SB3DximsYzRNTt4fEwD8ClJ9aXa7W1EVU1s+Jext9Q8RVHjofDjNX/5RwvNhewE=",
     "depends": [
       "lib32-zlib",
       "lib32-gcc-libs",
-      "lib32-libglvnd"
+      "lib32-libglvnd",
+      "nvidia-580xx-utils=580.196.11"
     ]
   },
   {
     "name": "limine-mkinitcpio-hook",
-    "version": "1.40.0-2",
-    "filename": "limine-mkinitcpio-hook-1.40.0-2-x86_64.pkg.tar.zst",
-    "sha256": "725f43ce1a73785d4159b741f5f82a6f08857070ea125cc54cb4f1e73faaf798",
-    "url": "https://pkgs.omarchy.org/stable/x86_64/limine-mkinitcpio-hook-1.40.0-2-x86_64.pkg.tar.zst",
+    "version": "1.41.0-2",
+    "filename": "limine-mkinitcpio-hook-1.41.0-2-x86_64.pkg.tar.zst",
+    "sha256": "63e6845c71f7a4cff5d4b6f04298af4f9027cdb41d623558b1d2edd7ba996030",
+    "url": "https://pkgs.omarchy.org/stable/x86_64/limine-mkinitcpio-hook-1.41.0-2-x86_64.pkg.tar.zst",
     "repository": "omarchy",
-    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCatQeXQAKCRDwE07mgMrFcV2pAP4uDoa/yXAJ8QlmgCyMaIOufL8qMywdZX8JpX/gzU15awD/e58mw5YgnGin8KK97QqG5/Q+UMQpyqrAeyqLGYuIrAA=",
+    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCaxMh1AAKCRDwE07mgMrFcYKsAQDrDu445+13pEGIIPCILFR8mfkRMgNOiH49wYpnycqVCwEAla0tOKaX9vEmJAA95FmJgkfzOzRXkJVskBxqSRM7FQY=",
     "depends": [
       "bash",
       "grep",
@@ -32,12 +33,12 @@
   },
   {
     "name": "limine-snapper-sync",
-    "version": "1.32.1-2",
-    "filename": "limine-snapper-sync-1.32.1-2-x86_64.pkg.tar.zst",
-    "sha256": "95e239bd4c3297cc66c67f64ff66ef5df72ab5105995a2b11caf0f4a896e8465",
-    "url": "https://pkgs.omarchy.org/stable/x86_64/limine-snapper-sync-1.32.1-2-x86_64.pkg.tar.zst",
+    "version": "1.33.1-1",
+    "filename": "limine-snapper-sync-1.33.1-1-x86_64.pkg.tar.zst",
+    "sha256": "d2ec5c34be63b2f6a6c693e14124f7799f13773ae0e6e2d877fb52493620f985",
+    "url": "https://pkgs.omarchy.org/stable/x86_64/limine-snapper-sync-1.33.1-1-x86_64.pkg.tar.zst",
     "repository": "omarchy",
-    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCatQeXQAKCRDwE07mgMrFcaU5AQDThP590o65WesHiM5Bjq5fcvrtbTkj+UdTal/LKzhuIgD9HH0p56Ns/Yv5Wq28tFGvATASy0sqqclr2Uh3L7ibgwc=",
+    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCaxMh1AAKCRDwE07mgMrFcc4rAP4vsvz71LEXftIInbieQDWX8JBA/k5RoiYBCzdD4N1H5gEAl2nABA1MRsiDyLR8Pq80ElGk03a/RGG96Paii5N34wA=",
     "depends": [
       "bash",
       "limine",
@@ -48,26 +49,26 @@
   },
   {
     "name": "nvidia-580xx-dkms",
-    "version": "580.178.04-1.1",
-    "filename": "nvidia-580xx-dkms-580.178.04-1.1-x86_64.pkg.tar.zst",
-    "sha256": "8dc4be95ecb7d697a380c19f37073fefb0ee6a4dc5669613ceec4242703d9ea6",
-    "url": "https://pkgs.omarchy.org/stable/x86_64/nvidia-580xx-dkms-580.178.04-1.1-x86_64.pkg.tar.zst",
+    "version": "580.196.11-4",
+    "filename": "nvidia-580xx-dkms-580.196.11-4-x86_64.pkg.tar.zst",
+    "sha256": "fab359c575b21ccb77de730ab8d4825eb71b0cf4c0b6ae4c354caca5c0a09d5d",
+    "url": "https://pkgs.omarchy.org/stable/x86_64/nvidia-580xx-dkms-580.196.11-4-x86_64.pkg.tar.zst",
     "repository": "omarchy",
-    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCan4W8wAKCRDwE07mgMrFcXfuAQCbbzb0CKgH8RPDusvXsB40cUWBOZkBA0NKaj0r3opqggEAjnEJjcFx21krensAddV4/by4MRVitWQRnzFNdvy2Agc=",
+    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCaySNvgAKCRDwE07mgMrFcc8CAQCwFWCCIfHhGSS9621gPSgvlU0gmr2LLtWoaK5C2su/QwD/cozEfhL2VAvL0HJt6OM03ToDkoUFBCJ2/4EiQWsgNw8=",
     "depends": [
       "dkms",
-      "nvidia-580xx-utils=580.178.04",
+      "nvidia-580xx-utils=580.196.11",
       "libglvnd"
     ]
   },
   {
     "name": "nvidia-580xx-utils",
-    "version": "580.178.04-1.1",
-    "filename": "nvidia-580xx-utils-580.178.04-1.1-x86_64.pkg.tar.zst",
-    "sha256": "c24ef131db5f74d82f844a5cdcb2e70dcce775d5d944585f7636b91d8cc612a7",
-    "url": "https://pkgs.omarchy.org/stable/x86_64/nvidia-580xx-utils-580.178.04-1.1-x86_64.pkg.tar.zst",
+    "version": "580.196.11-4",
+    "filename": "nvidia-580xx-utils-580.196.11-4-x86_64.pkg.tar.zst",
+    "sha256": "988d218071b4dfc15887915191eeab197ef13b5852f9d4b7f6a74aee367c0dc1",
+    "url": "https://pkgs.omarchy.org/stable/x86_64/nvidia-580xx-utils-580.196.11-4-x86_64.pkg.tar.zst",
     "repository": "omarchy",
-    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCan4W8wAKCRDwE07mgMrFcRE3AQCzuncbfKGI+XWJGWhMebUsvy2GWrCtkiDfGuCa1e1w/QEA2GG/6uAgKT95w1JETgBcKtNyicR6I+zIH2wCIDlOKA4=",
+    "signature": "iHUEABYKAB0WIQRA37Yw/0K8/7BHBGzwE07mgMrFcQUCaySNvwAKCRDwE07mgMrFcV6eAQClDDepe8u3PPwsF55m5MCYlCIKwa/Lfy+goguwd44+BwD/XBPL7iXltaAmBshGiEuaQvzV6rcIox54wLwOaCWP2wo=",
     "depends": [
       "libglvnd",
       "egl-wayland",

@@ -6,7 +6,7 @@ environment {
 }
 
 window-rule {
-    match app-id=r#"^dev\.duxlabs\.files$"# title=r#"^(Open|Save|Select|Upload|Export|Import)"#
+    match app-id=r#"^dev\.duxlabs\.files\.chooser$"#
     open-floating true
 }
 

@@ -2,7 +2,6 @@
 
 import json
 import html
-import re
 import urllib.error
 import urllib.request
 from . import dispatch
@@ -29,11 +28,11 @@ def file_chooser():
     wait_until(
         'Chromium file-picker request', lambda: (state := browser_state()) is not None and state['file'] == 'pending'
     )
+    # Dux Files gives its portal dialogs their own app id; our session rule floats them.
     wait_until(
-        'Dux Files handling Chromium open-file dialog',
+        'Dux Files handling Chromium open-file dialog as a floating window',
         lambda: any(
-            window.get('app_id') == 'dev.duxlabs.files' and re.match(r'(?i)(open|select)', window.get('title', ''))
-            for window in windows()
+            window.get('app_id') == 'dev.duxlabs.files.chooser' and window.get('is_floating') for window in windows()
         ),
     )
     screenshot('02-file-chooser.png')

@@ -1,9 +1,10 @@
-// Relative home includes: Dux 2.1 ignores `~`. Overrides load last.
+// Relative home includes: Dux recognizes only `dms/` paths, not `~`. Overrides load last.
 include "/usr/share/arch-niri-dux/niri/defaults.kdl"
 
 include optional=true "dms/colors.kdl"
 include optional=true "dms/layout.kdl"
 include optional=true "dms/alttab.kdl"
+include optional=true "dms/animations.kdl"
 include optional=true "dms/outputs.kdl"
 include optional=true "dms/cursor.kdl"
 include optional=true "dms/input.kdl"

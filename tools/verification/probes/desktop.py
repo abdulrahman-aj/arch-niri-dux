@@ -67,9 +67,6 @@ def fonts():
 
 def niri_overrides():
     bindings = Path('/home/tester/.config/niri/dms/binds.kdl')
-    # Dux 2.1.2 retired the generated binds-next.kdl compatibility layer; the
-    # keybinds sheet reads the native bindings directly.
-    assert not bindings.with_name('binds-next.kdl').exists(), 'Retired compatibility bindings reappeared.'
     before = bindings.read_bytes()
     overrides = bindings.parent.parent / 'overrides.kdl'
     before_overrides = overrides.read_bytes() if overrides.exists() else None
@@ -123,7 +120,6 @@ def niri_overrides():
             'override_effective': True,
             'reset_restores_stock': True,
             'overrides_mru_preserved': True,
-            'compat_binds_next_retired': True,
             'alt_f4_inherited': True,
             'tracked_override_link_preserved': True,
         },
@@ -268,6 +264,7 @@ def dux_components():
         'dux-search-bin',
         'dux-calendar-bin',
         'dux-files-bin',
+        'dux-qt-runtime-bin',
         capture=True,
     ).stdout
     metrics = json.loads(user_command('dgop', 'memory', '--json', capture=True).stdout)

@@ -54,6 +54,25 @@ def set_version(pkgbuild, version):
     return pkgbuild
 
 
+def set_qt_versions(pkgbuild, assets):
+    """Point each _qtver_<arch> at the one Qt build the release publishes for that architecture.
+
+    dux-qt-runtime names its prebuilt assets after the Qt version they were built against,
+    and that version moves with Arch's Qt independently of pkgver.
+    """
+
+    def replace(match):
+        arch = match[1]
+        versions = {
+            found[1] for name in assets if (found := re.search(rf'-qt([0-9]+(?:\.[0-9]+)*)-{arch}\.tar\.zst$', name))
+        }
+        if len(versions) != 1:
+            raise ValueError(f'Expected one Qt build for {arch} in the release, found {sorted(versions)}.')
+        return f'_qtver_{arch}={versions.pop()}'
+
+    return re.sub(r'^_qtver_([a-z0-9_]+)=[0-9]+(?:\.[0-9]+)*$', replace, pkgbuild, flags=re.MULTILINE)
+
+
 def set_checksums(pkgbuild, arrays):
     """Replace the sha256sums arrays with makepkg -g output, keeping their position."""
     pattern = re.compile(r'^sha256sums(?:_[a-z0-9_]+)?=\([^)]*\)\n', re.MULTILINE)
@@ -127,6 +146,7 @@ def bump(root, recipe):
         for name in recipe['files']:
             shutil.copy2(source / name, work / name)
         pkgbuild = set_version((work / 'PKGBUILD').read_text(), version)
+        pkgbuild = set_qt_versions(pkgbuild, [asset['name'] for asset in release['assets']])
         (work / 'PKGBUILD').write_text(pkgbuild)
         if os.geteuid() == 0:
             for path in (work, *work.iterdir()):
