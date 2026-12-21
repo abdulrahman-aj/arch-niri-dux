@@ -49,6 +49,7 @@ def prepare():
         'loginctlLockIntegration': True,
         'acLockTimeout': 600,
         'batteryLockTimeout': 600,
+        'batterySuspendTimeout': 1800,
     }
 
     def loaded_settings():
