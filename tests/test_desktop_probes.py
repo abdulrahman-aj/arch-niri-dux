@@ -110,10 +110,6 @@ class DesktopProbeTests(unittest.TestCase):
         self.assertEqual(list(responses), [])
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class FirstRunWindowTests(unittest.TestCase):
     """The Escape that dismisses Dux's first-run window must reach that window."""
 
@@ -182,3 +178,7 @@ class FirstRunWindowTests(unittest.TestCase):
         self.niri()
         with self.assertRaises(FileNotFoundError):
             desktop.first_run_closed()
+
+
+if __name__ == '__main__':
+    unittest.main()
