@@ -1,8 +1,6 @@
 """Desktop acceptance behavior."""
 
-import time
 from tools.verification.constants import PASSWORD
-from tools.verification.login import click_screen_text
 from tools.verification.payload import probe
 
 
@@ -17,10 +15,12 @@ def verify(vm, passed):
     passed('Cold FileManager1 activation reaches Dux Files with a clean journal')
     probe(vm, 'desktop', 'themes', timeout=300)
     passed('Live Dux light/dark changes reach Chromium, GTK settings, portals and Dux apps')
-    # The native first-login welcome must not cover the document/camera UI.
+    # Dux's first-run window must not cover the document/camera UI. Escape
+    # dismisses it for good; Dux only listens while the window has focus.
     probe(vm, 'desktop', 'onboarding-screen')
-    if click_screen_text(vm, vm.directory / '02-onboarding.png', 'Skip'):
-        time.sleep(0.5)
+    probe(vm, 'desktop', 'focus-first-run')
+    vm.chord('esc')
+    probe(vm, 'desktop', 'first-run-closed')
     probe(vm, 'desktop', 'wallpaper', timeout=90)
     passed('Bloom material wallpaper is the fresh-user default and rendered')
     probe(vm, 'desktop', 'account-seeded', timeout=180)
@@ -33,8 +33,5 @@ def verify_lock(vm, passed):
     vm.screenshot('03-locked')
     vm.type_graphical(PASSWORD)
     vm.chord('ret')
-    vm.command(
-        'for attempt in $(seq 1 30); do cd /run/verify && python -m tools.verification.probes.desktop unlocked && exit 0; sleep 1; done; exit 1',
-        timeout=60,
-    )
+    probe(vm, 'desktop', 'unlocked', timeout=60)
     passed('Screen lock and password unlock')

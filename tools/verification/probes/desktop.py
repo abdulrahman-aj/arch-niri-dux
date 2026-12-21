@@ -9,7 +9,7 @@ import shlex
 import shutil
 import subprocess
 from . import dispatch
-from .guest import record, wait_until, run, user_command, ipc, windows, screenshot
+from .guest import record, wait_until, run, user_command, ipc, windows, focus_window, screenshot
 from tools.verification.images import png_dimensions, png_ready
 from .browser import BROWSER_PAGE, browser_state
 
@@ -573,9 +573,38 @@ def session_path():
         marker.unlink(missing_ok=True)
 
 
-def assert_locked(locked):
-    state = user_command('dms', 'ipc', 'call', 'lock', 'isLocked', capture=True).stdout.lower()
-    assert str(locked).lower() in state
+# A new account usually gets Welcome, but Dux 2.2 writes settings.json while
+# starting and sometimes before its first-launch check reads it; that check then
+# takes the account for an upgraded one and shows What's New instead.
+FIRST_RUN_TITLES = {'Welcome', "What's New"}
+
+
+def first_run_windows():
+    return [
+        window
+        for window in windows()
+        if window.get('app_id') == 'dev.duxlabs.shell' and window.get('title') in FIRST_RUN_TITLES
+    ]
+
+
+def focus_first_run():
+    for window in first_run_windows():
+        focus_window(window['id'])
+        wait_until(
+            'Dux first-run window focus',
+            lambda: any(other['id'] == window['id'] and other['is_focused'] for other in windows()),
+            timeout=10,
+        )
+
+
+def wait_locked(locked):
+    # Dux 2.2 animates the lock in and only then reports it; unlock also takes a moment.
+    expected = str(locked).lower()
+    wait_until(
+        f'Dux lock state {expected}',
+        lambda: user_command('dms', 'ipc', 'call', 'lock', 'isLocked', capture=True).stdout.strip().lower() == expected,
+        timeout=30,
+    )
 
 
 if __name__ == '__main__':
@@ -593,9 +622,13 @@ if __name__ == '__main__':
             'account-seeded': account_seeded,
             'session-path': session_path,
             'onboarding-screen': lambda: screenshot('02-onboarding.png'),
+            'focus-first-run': focus_first_run,
+            'first-run-closed': lambda: wait_until(
+                'Dux first-run window closed', lambda: not first_run_windows(), timeout=10
+            ),
             'failure-screenshot': lambda: screenshot('failure.png'),
             'lock': lambda: user_command('dms', 'ipc', 'call', 'lock', 'lock'),
-            'locked': lambda: assert_locked(True),
-            'unlocked': lambda: assert_locked(False),
+            'locked': lambda: wait_locked(True),
+            'unlocked': lambda: wait_locked(False),
         },
     )
