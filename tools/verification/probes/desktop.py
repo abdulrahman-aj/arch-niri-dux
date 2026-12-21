@@ -8,7 +8,7 @@ import re
 import shlex
 import shutil
 import subprocess
-from . import dispatch
+from . import dispatch, guest
 from .guest import record, wait_until, run, user_command, ipc, windows, focus_window, screenshot
 from tools.verification.images import png_dimensions, png_ready
 from .browser import BROWSER_PAGE, browser_state
@@ -576,25 +576,37 @@ def session_path():
 # A new account usually gets Welcome, but Dux 2.2 writes settings.json while
 # starting and sometimes before its first-launch check reads it; that check then
 # takes the account for an upgraded one and shows What's New instead.
-FIRST_RUN_TITLES = {'Welcome', "What's New"}
+FIRST_RUN_TITLES = ('Welcome', "What's New")
 
 
-def first_run_windows():
-    return [
+def single_first_run_window():
+    found = [
         window
         for window in windows()
         if window.get('app_id') == 'dev.duxlabs.shell' and window.get('title') in FIRST_RUN_TITLES
     ]
+    return found[0] if len(found) == 1 else None
 
 
 def focus_first_run():
-    for window in first_run_windows():
-        focus_window(window['id'])
-        wait_until(
-            'Dux first-run window focus',
-            lambda: any(other['id'] == window['id'] and other['is_focused'] for other in windows()),
-            timeout=10,
-        )
+    # Escape reaches whichever window has focus, so it must be this one.
+    window = wait_until('One Dux first-run window', single_first_run_window, timeout=60)
+    focus_window(window['id'])
+    wait_until(
+        'Dux first-run window focus',
+        lambda: any(other['id'] == window['id'] and other['is_focused'] for other in windows()),
+        timeout=10,
+    )
+    record('first-run-window', {'id': window['id'], 'title': window['title']})
+
+
+def first_run_closed():
+    window = json.loads((guest.EVIDENCE / 'first-run-window.json').read_text())
+    wait_until(
+        f'Dux {window["title"]} window closed',
+        lambda: all(other['id'] != window['id'] for other in windows()),
+        timeout=10,
+    )
 
 
 def wait_locked(locked):
@@ -623,9 +635,7 @@ if __name__ == '__main__':
             'session-path': session_path,
             'onboarding-screen': lambda: screenshot('02-onboarding.png'),
             'focus-first-run': focus_first_run,
-            'first-run-closed': lambda: wait_until(
-                'Dux first-run window closed', lambda: not first_run_windows(), timeout=10
-            ),
+            'first-run-closed': first_run_closed,
             'failure-screenshot': lambda: screenshot('failure.png'),
             'lock': lambda: user_command('dms', 'ipc', 'call', 'lock', 'lock'),
             'locked': lambda: wait_locked(True),
