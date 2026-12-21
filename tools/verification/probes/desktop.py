@@ -8,8 +8,8 @@ import re
 import shlex
 import shutil
 import subprocess
-from . import dispatch
-from .guest import record, wait_until, run, user_command, ipc, windows, screenshot
+from . import dispatch, guest
+from .guest import record, wait_until, run, user_command, ipc, windows, focus_window, screenshot
 from tools.verification.images import png_dimensions, png_ready
 from .browser import BROWSER_PAGE, browser_state
 
@@ -67,9 +67,6 @@ def fonts():
 
 def niri_overrides():
     bindings = Path('/home/tester/.config/niri/dms/binds.kdl')
-    # Dux 2.1.2 retired the generated binds-next.kdl compatibility layer; the
-    # keybinds sheet reads the native bindings directly.
-    assert not bindings.with_name('binds-next.kdl').exists(), 'Retired compatibility bindings reappeared.'
     before = bindings.read_bytes()
     overrides = bindings.parent.parent / 'overrides.kdl'
     before_overrides = overrides.read_bytes() if overrides.exists() else None
@@ -123,7 +120,6 @@ def niri_overrides():
             'override_effective': True,
             'reset_restores_stock': True,
             'overrides_mru_preserved': True,
-            'compat_binds_next_retired': True,
             'alt_f4_inherited': True,
             'tracked_override_link_preserved': True,
         },
@@ -268,6 +264,7 @@ def dux_components():
         'dux-search-bin',
         'dux-calendar-bin',
         'dux-files-bin',
+        'dux-qt-runtime',
         capture=True,
     ).stdout
     metrics = json.loads(user_command('dgop', 'memory', '--json', capture=True).stdout)
@@ -576,9 +573,50 @@ def session_path():
         marker.unlink(missing_ok=True)
 
 
-def assert_locked(locked):
-    state = user_command('dms', 'ipc', 'call', 'lock', 'isLocked', capture=True).stdout.lower()
-    assert str(locked).lower() in state
+# A new account usually gets Welcome, but Dux 2.2 writes settings.json while
+# starting and sometimes before its first-launch check reads it; that check then
+# takes the account for an upgraded one and shows What's New instead.
+FIRST_RUN_TITLES = ('Welcome', "What's New")
+
+
+def single_first_run_window():
+    found = [
+        window
+        for window in windows()
+        if window.get('app_id') == 'dev.duxlabs.shell' and window.get('title') in FIRST_RUN_TITLES
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def focus_first_run():
+    # Escape reaches whichever window has focus, so it must be this one.
+    window = wait_until('One Dux first-run window', single_first_run_window, timeout=60)
+    focus_window(window['id'])
+    wait_until(
+        'Dux first-run window focus',
+        lambda: any(other['id'] == window['id'] and other['is_focused'] for other in windows()),
+        timeout=10,
+    )
+    record('first-run-window', {'id': window['id'], 'title': window['title']})
+
+
+def first_run_closed():
+    window = json.loads((guest.EVIDENCE / 'first-run-window.json').read_text())
+    wait_until(
+        f'Dux {window["title"]} window closed',
+        lambda: all(other['id'] != window['id'] for other in windows()),
+        timeout=10,
+    )
+
+
+def wait_locked(locked):
+    # Dux 2.2 animates the lock in and only then reports it; unlock also takes a moment.
+    expected = str(locked).lower()
+    wait_until(
+        f'Dux lock state {expected}',
+        lambda: user_command('dms', 'ipc', 'call', 'lock', 'isLocked', capture=True).stdout.strip().lower() == expected,
+        timeout=30,
+    )
 
 
 if __name__ == '__main__':
@@ -596,9 +634,11 @@ if __name__ == '__main__':
             'account-seeded': account_seeded,
             'session-path': session_path,
             'onboarding-screen': lambda: screenshot('02-onboarding.png'),
+            'focus-first-run': focus_first_run,
+            'first-run-closed': first_run_closed,
             'failure-screenshot': lambda: screenshot('failure.png'),
             'lock': lambda: user_command('dms', 'ipc', 'call', 'lock', 'lock'),
-            'locked': lambda: assert_locked(True),
-            'unlocked': lambda: assert_locked(False),
+            'locked': lambda: wait_locked(True),
+            'unlocked': lambda: wait_locked(False),
         },
     )

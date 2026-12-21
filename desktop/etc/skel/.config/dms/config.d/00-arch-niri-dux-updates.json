@@ -27,8 +27,25 @@
       "rightWidgets": [
         "systemTray",
         "clipboard",
-        "cpuUsage",
-        "memUsage",
+        {
+          "id": "sysmon",
+          "enabled": true,
+          "metrics": [
+            {
+              "device": "cpu",
+              "vals": [
+                "usage"
+              ]
+            },
+            {
+              "device": "memory",
+              "vals": [
+                "used"
+              ]
+            }
+          ],
+          "separator": "separate"
+        },
         "notificationButton",
         "battery",
         "controlCenterButton"

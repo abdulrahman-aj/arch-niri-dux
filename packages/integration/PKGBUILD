@@ -1,7 +1,7 @@
 # tools/packages/integration.py supplies the local source archive and its checksum.
 pkgbase='arch-niri-dux'
 pkgname=(arch-niri-dux arch-niri-dux-baseline)
-pkgver=0.3.2
+pkgver=0.4.0
 pkgrel=1
 pkgdesc='Arch Niri Dux desktop integration'
 arch=(any)
@@ -18,7 +18,7 @@ prepare() {
 }
 
 package_arch-niri-dux() {
-    depends=(bash python systemd pacman niri 'dux-shell>=2.1.2' dux-greeter-bin dux-search-bin dux-calendar-bin
+    depends=(bash python systemd pacman niri 'dux-shell>=2.2.1' dux-greeter-bin dux-search-bin dux-calendar-bin
              dux-files-bin greetd gnome-keyring matugen adw-gtk-theme gtk3
              xdg-desktop-portal-gnome xdg-desktop-portal-gtk xdg-terminal-exec xdg-utils nftables)
     backup=(etc/snapper/configs/root etc/mkinitcpio.conf.d/arch-niri-dux.conf
@@ -37,7 +37,7 @@ package_arch-niri-dux() {
     ln -s /usr/share/dfiles/org.freedesktop.FileManager1.service \
         "$pkgdir/etc/skel/.local/share/dbus-1/services/org.freedesktop.FileManager1.service"
     # The pinned DMS fragments are the source of truth; new homes seed from them.
-    install -Dm644 "$srcdir/desktop/usr/share/arch-niri-dux/niri/dms/"{colors,layout,alttab,input}.kdl \
+    install -Dm644 "$srcdir/desktop/usr/share/arch-niri-dux/niri/dms/"{colors,layout,alttab,animations,input}.kdl \
         -t "$pkgdir/etc/skel/.config/niri/dms/"
     install -d "$pkgdir/usr/lib/arch-niri-dux/migrations"
     # Fresh accounts never execute migrations: useradd -m copies these markers

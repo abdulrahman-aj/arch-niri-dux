@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 
 from tools.verification.probes import browser as guest
+from tools.verification.probes import desktop
 from tools.verification.probes import guest as shared
 
 
@@ -61,13 +62,14 @@ class DesktopProbeTests(unittest.TestCase):
         with patch.object(guest.urllib.request, 'urlopen', return_value=response):
             self.assertEqual(guest.browser_state(), state)
 
-    def test_file_dialog_waits_for_the_page_and_open_dialog_before_screenshot(self):
+    def test_file_dialog_waits_for_the_page_and_floating_chooser_before_screenshot(self):
         pages = iter([io.StringIO('[]'), self.page({'file': 'pending'})])
         listings = iter(
             [
                 [],
-                [{'app_id': 'dev.duxlabs.files', 'title': 'Save'}],
-                [{'app_id': 'dev.duxlabs.files', 'title': 'Open file'}],
+                [{'app_id': 'dev.duxlabs.files', 'title': 'Open file', 'is_floating': True}],
+                [{'app_id': 'dev.duxlabs.files.chooser', 'title': 'Open file', 'is_floating': False}],
+                [{'app_id': 'dev.duxlabs.files.chooser', 'title': 'Open file', 'is_floating': True}],
             ]
         )
         image = base64.b64decode(
@@ -110,3 +112,73 @@ class DesktopProbeTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class FirstRunWindowTests(unittest.TestCase):
+    """The Escape that dismisses Dux's first-run window must reach that window."""
+
+    def niri(self, *extra):
+        # A tiny Niri: focus moves to the named window; tests remove windows to close them.
+        chromium = {'id': 4, 'app_id': 'chromium', 'title': 'DUX-VERIFY - Chromium', 'is_focused': True}
+        self.listing = [chromium, *(dict(window, is_focused=False) for window in extra)]
+        self.focused = []
+
+        def focus(window_id):
+            self.focused.append(window_id)
+            for window in self.listing:
+                window['is_focused'] = window['id'] == window_id
+
+        clock = iter(range(10_000))
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        for patcher in (
+            patch.object(desktop, 'windows', side_effect=lambda: [dict(window) for window in self.listing]),
+            patch.object(desktop, 'focus_window', side_effect=focus),
+            patch.object(shared.time, 'sleep'),
+            patch.object(shared.time, 'monotonic', side_effect=lambda: next(clock)),
+            patch.object(shared, 'EVIDENCE', Path(directory.name)),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def dux(self, title, window_id=19):
+        return {'id': window_id, 'app_id': 'dev.duxlabs.shell', 'title': title}
+
+    def test_each_first_run_window_is_focused_then_must_close(self):
+        for title in ('Welcome', "What's New"):
+            with self.subTest(title=title):
+                self.niri(self.dux(title))
+                desktop.focus_first_run()
+                self.assertEqual(self.focused, [19])
+                with self.assertRaises(TimeoutError):
+                    desktop.first_run_closed()
+                self.listing = [window for window in self.listing if window['id'] != 19]
+                desktop.first_run_closed()
+
+    def test_no_first_run_window_fails_without_moving_focus(self):
+        self.niri()
+        with self.assertRaises(TimeoutError):
+            desktop.focus_first_run()
+        self.assertEqual(self.focused, [])
+
+    def test_unrecognised_dux_window_fails_without_moving_focus(self):
+        self.niri(self.dux('Welcome to Dux'))
+        with self.assertRaises(TimeoutError):
+            desktop.focus_first_run()
+        self.assertEqual(self.focused, [])
+
+    def test_two_first_run_windows_fail(self):
+        self.niri(self.dux('Welcome'), self.dux("What's New", window_id=20))
+        with self.assertRaises(TimeoutError):
+            desktop.focus_first_run()
+
+    def test_window_that_never_takes_focus_fails(self):
+        self.niri(self.dux('Welcome'))
+        desktop.focus_window.side_effect = None
+        with self.assertRaises(TimeoutError):
+            desktop.focus_first_run()
+
+    def test_closed_check_needs_a_focused_first_run_window(self):
+        self.niri()
+        with self.assertRaises(FileNotFoundError):
+            desktop.first_run_closed()

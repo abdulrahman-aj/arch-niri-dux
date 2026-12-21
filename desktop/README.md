@@ -27,7 +27,7 @@ package defaults, optional relative `dms/*.kdl` includes, package-owned
 `tail.kdl`, then `overrides.kdl` last. Put personal settings in
 `~/.config/niri/overrides.kdl`; skel seeds it with comments only.
 `dms/binds.kdl` starts empty; later bindings replace earlier ones, so disable
-a shortcut with `spawn "true"`. Seeded layout and input files stay local, so
+a shortcut with `spawn "true"`. Seeded layout, animation and input files stay local, so
 Dux Settings keeps controlling them.
 
 ## Applications and session defaults
@@ -54,8 +54,8 @@ visible only when Dux's updater reports a newer arch-niri-dux release.
 While it shows, any pacman transaction (such as `pacman -Syu` in a terminal)
 makes Dux recheck, so the button clears within seconds of the update.
 Clicking opens Dux's updater; Update All runs `pacman -Syu`. Move or remove it
-in Dux Settings, Bar. The seeded bar copies Dux 2.1 defaults; re-sync it when
-a Dux update changes its default bar.
+in Dux Settings, Bar. The seeded bar copies Dux's default bar; re-sync it when
+a Dux update changes that default.
 
 ## Firewall and mDNS
 

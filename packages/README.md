@@ -55,6 +55,8 @@ was downloaded. Builds reuse the shared verified download cache.
 ## Dux app builds
 
 `dux-apps/` contains reviewed recipes for Dux Greeter, Search, Calendar and Files.
+Greeter, Calendar and Files load Arch's `dux-qt-runtime`, which uses private Qt APIs;
+Arch rebuilds it with each Qt update, as it does `quickshell`.
 `dux-apps-recipes.json` pins every recipe file's hash, and builds refuse changed
 files. `tools/packages/dux_apps.py` builds them as an unprivileged user, and
 `makepkg` verifies every upstream source checksum. The build guest first places
