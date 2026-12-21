@@ -264,7 +264,7 @@ def dux_components():
         'dux-search-bin',
         'dux-calendar-bin',
         'dux-files-bin',
-        'dux-qt-runtime-bin',
+        'dux-qt-runtime',
         capture=True,
     ).stdout
     metrics = json.loads(user_command('dgop', 'memory', '--json', capture=True).stdout)

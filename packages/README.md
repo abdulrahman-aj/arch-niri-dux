@@ -54,14 +54,9 @@ was downloaded. Builds reuse the shared verified download cache.
 
 ## Dux app builds
 
-`dux-apps/` contains reviewed recipes for Dux Greeter, Search, Calendar and Files,
-and for `dux-qt-runtime`, the shared QML runtime that Greeter, Calendar and Files
-load as `libdux-qt-runtime.so.0`. Their upstream binaries do not embed it, and Arch
-packages it only in the AUR, so we ship the upstream prebuilt library like the apps.
-Upstream builds each runtime release against one Qt version and names that version
-in the asset; the recipe does not pin Qt, because a pin would block `pacman -Syu` on
-every Arch Qt update. The runtime uses private Qt APIs, so after Arch moves to a new
-Qt minor release, ship the runtime upstream built for it.
+`dux-apps/` contains reviewed recipes for Dux Greeter, Search, Calendar and Files.
+Greeter, Calendar and Files load Arch's `dux-qt-runtime`, which uses private Qt APIs;
+Arch rebuilds it with each Qt update, as it does `quickshell`.
 `dux-apps-recipes.json` pins every recipe file's hash, and builds refuse changed
 files. `tools/packages/dux_apps.py` builds them as an unprivileged user, and
 `makepkg` verifies every upstream source checksum. The build guest first places
@@ -74,7 +69,7 @@ use the AUR.
 The scheduled `dux-apps.yml` workflow tracks upstream GitHub releases rather
 than the AUR, so updates do not wait for or trust it. When Dux tags a
 release, `tools/packages/update_dux_apps.py` updates `pkgver`, `pkgrel`, checksums,
-recipe hashes, `source_date_epoch`, the runtime's Qt version and the vendored upstream trust files.
+recipe hashes, `source_date_epoch` and the vendored upstream trust files.
 Policy, service, desktop, portal and greeter configuration files are local
 sources next to their recipes, so upstream changes appear as readable PR diffs. Release-asset checksums must equal
 GitHub's published digests. Repository files at the release tag have no

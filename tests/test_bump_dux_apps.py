@@ -53,23 +53,6 @@ class RecipeUpdateTests(unittest.TestCase):
             ],
         )
 
-    def test_runtime_assets_follow_the_qt_version_each_release_was_built_against(self):
-        recipe = 'pkgver=0.4.88\n_qtver_x86_64=6.12.1\n_qtver_aarch64=6.12.1\n'
-        assets = [
-            'dux-qt-runtime-0.4.89-qt6.13.0-x86_64.tar.zst',
-            'dux-qt-runtime-0.4.89-qt6.13.0-x86_64.tar.zst.sha256',
-            'dux-qt-runtime-0.4.89-qt6.12.2-aarch64.tar.zst',
-        ]
-        updated = bump.set_qt_versions(recipe, assets)
-        self.assertEqual(evaluate(updated, 'echo "$_qtver_x86_64 $_qtver_aarch64"').split(), ['6.13.0', '6.12.2'])
-        self.assertEqual(bump.set_qt_versions(RECIPE, assets), RECIPE)
-
-    def test_runtime_release_without_one_qt_build_per_architecture_is_refused(self):
-        recipe = '_qtver_x86_64=6.12.1\n'
-        for assets in ([], ['r-qt6.12.1-x86_64.tar.zst', 'r-qt6.13.0-x86_64.tar.zst']):
-            with self.subTest(assets=assets), self.assertRaisesRegex(ValueError, 'one Qt build for x86_64'):
-                bump.set_qt_versions(recipe, assets)
-
     def test_recipe_without_a_literal_version_is_refused(self):
         with self.assertRaisesRegex(ValueError, 'pkgver'):
             bump.set_version(RECIPE.replace('pkgver=2.1.0\n', 'pkgver=$(date)\n'), '2.2.0')
