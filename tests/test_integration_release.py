@@ -555,10 +555,6 @@ class SignedReleaseTests(unittest.TestCase):
             subprocess.run(['gpgconf', '--homedir', str(home), '--kill', 'all'], check=True)
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class AssetLimitTests(unittest.TestCase):
     def test_pinned_omarchy_package_may_exceed_the_cap_on_our_own_assets(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -571,3 +567,7 @@ class AssetLimitTests(unittest.TestCase):
                 artifacts.download(large.as_uri(), root / 'ours')
             artifacts.download(large.as_uri(), root / 'omarchy', artifacts.OMARCHY_ASSET_LIMIT)
             self.assertEqual((root / 'omarchy').stat().st_size, artifacts.ASSET_LIMIT + 1)
+
+
+if __name__ == '__main__':
+    unittest.main()

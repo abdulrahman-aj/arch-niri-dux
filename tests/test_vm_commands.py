@@ -114,10 +114,6 @@ class VMCommandTests(unittest.TestCase):
                 vm.log.close()
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class VMDiskBudgetTests(unittest.TestCase):
     def test_low_host_space_stops_a_guest_wait_before_more_work(self):
         from unittest.mock import patch
@@ -170,3 +166,7 @@ class ProbeStagingTests(unittest.TestCase):
                 cwd=directory,
                 check=True,
             )
+
+
+if __name__ == '__main__':
+    unittest.main()
