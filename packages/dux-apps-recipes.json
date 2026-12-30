@@ -1,10 +1,10 @@
 [
   {
     "name": "dux-greeter-bin",
-    "source_date_epoch": 1797624821,
+    "source_date_epoch": 1798599348,
     "files": {
-      ".SRCINFO": "6977e40766eccf46fd03cb3461c863ff430b862e88542f002e89807ef3cb4d41",
-      "PKGBUILD": "015e1d3b4f21ba9c087b60d28475949e208669e343e115f1e94fa317123fe0b4",
+      ".SRCINFO": "45e0a745434e60fea9ca5ea04352938e34e954a1044edb39170ba29a05f6b871",
+      "PKGBUILD": "ec26bed6fb60f13610da18536d3aeb33a2fd4ed9acfdba2024904b8a63d7dfe8",
       "dux-greeter.install": "115f1e98517114e83b12a8e985f53779932f63b24ff6d3d2436a91fea7716505",
       "tmpfiles-dms-greeter.conf": "3dc267a18f22d06f595a80fb77275db56fe88c48b838db364ba3a1d307572a50",
       "dms-niri.kdl": "0376981f71a7331e3a8e5fdf71628f8c0e3881328969011f31fc1da6d54036c0",
@@ -14,29 +14,29 @@
   },
   {
     "name": "dux-search-bin",
-    "source_date_epoch": 1797623910,
+    "source_date_epoch": 1798599207,
     "files": {
-      ".SRCINFO": "7461a342e04e1c993b01ac3a784e14a0a0b86591843337ffdb29b9b4ee724b67",
-      "PKGBUILD": "246f73cf6677ac4950a0cef7720fb9ab47060a531039587ae9507bf4cec2e734",
+      ".SRCINFO": "eef623747719abc23c2face1df47ee1faeabb3489cfdf154b6740b283e782019",
+      "PKGBUILD": "ea369c583fa614c8a28f4fd3f508c58fa90e7d5e8f4553152b7e8401ac073497",
       "dsearch.service": "4203149be986e77617da42b0c7297e268b5daf89bf796ecbc41263e7746b031d"
     }
   },
   {
     "name": "dux-calendar-bin",
-    "source_date_epoch": 1797624938,
+    "source_date_epoch": 1798599451,
     "files": {
-      ".SRCINFO": "1bfb8596583944d14ba2aa036248a9933dc0e0cf27e22b0d3600b0f379162c5b",
-      "PKGBUILD": "94c2cdb0e8d5b01b0bb81609aa274617185caabbc4936abc927e8cd82a93c269",
+      ".SRCINFO": "bf9efcad660e59d3322f44e8b571684d6d82e5405aed7a9620b34306fbc7dab0",
+      "PKGBUILD": "cf38adf530bed929d4cd1321d0847d8c7ae8205aae1ada9489a6ec3606afdd65",
       "dev.duxlabs.calendar.desktop": "b106da747ef05222230e888d37724da310432daef9d6820953f28de976e58af0",
       "dcal.service": "4ca116a3853362bfe7513ebe10be3c06fb244520e5cca997c66d8d562d03fc12"
     }
   },
   {
     "name": "dux-files-bin",
-    "source_date_epoch": 1797624813,
+    "source_date_epoch": 1798599424,
     "files": {
-      ".SRCINFO": "2e00531d7c88917302f1e580ed883b3b549e124776697688e71b84047f000e86",
-      "PKGBUILD": "63aa5122ca18e2ca77933e1a5e3742d1fecc94bbcf7b177134132df9ba17aba7",
+      ".SRCINFO": "33f93b9dd095d0817296b0176c92b10fb5eee40305cc46c216192493544ded9d",
+      "PKGBUILD": "52d04383afa0f433753cc3350432b3b4281a796caabfe414cc96701281fd8051",
       "dev.duxlabs.files.desktop": "0f230c913a248cbac737341ef5ee0a9e6ccfdda08b459ca14b5af99dd49f773d",
       "dev.duxlabs.files.metainfo.xml": "3fca7d27b64bd0c81e93868f4c3c5ac3ef71790c95b58608890e9c022be62ed0",
       "dev.duxlabs.files.policy": "52fa30b44fefa5a632996075e370923c83b911cd198ffcff959a79789d1e5e17",
